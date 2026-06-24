@@ -1,381 +1,136 @@
-## [TICKET-055] Sponsorship Management Actions (Reactivate, Delete, End with Date, Edit)
-
-**Status:** 📋 Planned
-**Priority:** 🟡 Medium
-**Effort:** M (Medium - 4-5 hours with edit + date picker)
-**Created:** 2025-10-22
-**Updated:** 2025-10-22 (added end date picker and edit)
-**Dependencies:** TICKET-010 (Sponsorship model exists) ✅, TICKET-056 (start_date field) 🔵
-
-### User Story
-
-As a user, I want to delete sponsorships created by mistake, edit sponsorship details, choose the end date when ending a sponsorship, and reactivate ended sponsorships, so that I can manage the complete lifecycle of sponsorship relationships.
-
-### Problem Statement
-
-Currently, the Sponsorships page has limited management actions:
-- ❌ **Cannot delete accidentally created sponsorships** - If wrong donor/child selected before any donations made, sponsorship stays forever
-- ❌ **Cannot edit sponsorship details** - Monthly amount or other details cannot be corrected
-- ❌ **Cannot choose end date** - End action uses current date only, no custom date selection
-- ❌ **Cannot reverse ending a sponsorship** - If user ends sponsorship but sponsor comes back, no way to reactivate
-- ⚠️ **No data integrity protection** - User might try to delete sponsorship with donations (orphan donations)
-
-### Conditional Action Logic
-
-**3 Possible States:**
-
-| Sponsorship State | Donations? | Action Button | Behavior |
-|------------------|-----------|---------------|----------|
-| Active | None | "Delete" | Hard delete (removes from DB) |
-| Active | Exists | "End" | Soft delete (sets end_date) |
-| Ended | Exists* | "Reactivate" | Clears end_date |
-
-*Note: Ended sponsorships ALWAYS have donations (by definition). If no donations existed, user would have clicked "Delete" not "End", so this state is impossible to reach.
-
-### Acceptance Criteria
-
-#### Backend Model
-
-- [ ] Add `has_donations?` method to Sponsorship model
-  ```ruby
-  def has_donations?
-    project.donations.exists?
-  end
-  ```
-- [ ] Add `donations_count` to API JSON responses
-- [ ] Model tests: 2 tests (has_donations? true/false)
-
-#### Backend API
-
-- [ ] Modify `DELETE /api/sponsorships/:id` endpoint
-  - [ ] Check `sponsorship.has_donations?`
-  - [ ] If true: Return 422 with error message "Cannot delete sponsorship with donations. Use End instead."
-  - [ ] If false: Hard delete (`destroy!`)
-  - [ ] Request spec: 3 tests (delete without donations, blocked with donations, not found)
-
-- [ ] Add `PATCH /api/sponsorships/:id/reactivate` endpoint
-  - [ ] Clears `end_date` to `nil`
-  - [ ] Returns updated sponsorship with `active: true`
-  - [ ] Only works on ended sponsorships (validation)
-  - [ ] Request spec: 3 tests (success, already active error, not found)
-
-- [ ] Update `PUT /api/sponsorships/:id/end` endpoint (rename destroy)
-  - [ ] Sets `end_date` to current date
-  - [ ] Returns updated sponsorship
-  - [ ] Request spec: 2 tests (success, not found)
-
-#### Frontend API Client
-
-- [ ] Add `endSponsorship(id)` method (rename from deleteSponsorship)
-  - [ ] `PUT /api/sponsorships/:id/end`
-  - [ ] Test: 1
-
-- [ ] Add `deleteSponsorship(id)` method (hard delete)
-  - [ ] `DELETE /api/sponsorships/:id`
-  - [ ] Test: 1
-
-- [ ] Add `reactivateSponsorship(id)` method
-  - [ ] `PATCH /api/sponsorships/:id/reactivate`
-  - [ ] Test: 1
-
-#### Frontend Components
-
-- [ ] Update `SponsorshipList.tsx`
-  - [ ] Conditional button rendering based on `active` and `donations_count`:
-    ```tsx
-    {sponsorship.active ? (
-      sponsorship.donations_count === 0 ? (
-        <Button onClick={() => onDelete(sponsorship.id)}>Delete</Button>
-      ) : (
-        <Button onClick={() => onEnd(sponsorship.id)}>End</Button>
-      )
-    ) : (
-      <Button onClick={() => onReactivate(sponsorship.id)}>Reactivate</Button>
-    )}
-    ```
-  - [ ] Pass `onDelete`, `onEnd`, `onReactivate` callbacks to parent
-  - [ ] Update tests: 8 total (existing + 3 new button visibility tests)
-
-- [ ] Update `SponsorshipsPage.tsx`
-  - [ ] Implement `handleDelete(id)` with confirmation dialog
-  - [ ] Implement `handleEnd(id)` (rename from handleEndSponsorship)
-  - [ ] Implement `handleReactivate(id)`
-  - [ ] All actions refresh sponsorship list
-  - [ ] Update tests: 7 total (existing + delete confirmation + reactivate)
-
-- [ ] Update `Sponsorship` TypeScript type
-  - [ ] Add `donations_count: number` field
-  - [ ] Already has `active: boolean` ✅
-
-#### **NEW: End Date Picker Modal**
-
-- [ ] Create `EndSponsorshipDialog.tsx` component
-  - [ ] MUI Dialog with DatePicker
-  - [ ] Default date: Today
-  - [ ] User can select custom date
-  - [ ] "Cancel" and "End Sponsorship" buttons
-  - [ ] Passes selected date to onConfirm callback
-  - [ ] Test: 4 tests (renders, default date, custom date, cancel)
-
-- [ ] Update backend `PUT /api/sponsorships/:id/end`
-  - [ ] Accept `end_date` parameter in request body
-  - [ ] If not provided, default to `Date.current`
-  - [ ] Validate end_date is not in future
-  - [ ] Test: end with custom date, end without date (defaults to today)
-
-- [ ] Update `SponsorshipsPage.tsx`
-  - [ ] Open EndSponsorshipDialog when "End" button clicked
-  - [ ] Pass selected date to API
-  - [ ] Test: shows dialog, sends date to API
-
-#### **NEW: Edit Sponsorship**
-
-- [ ] Add `PUT /api/sponsorships/:id` endpoint
-  - [ ] Allow updating: `monthly_amount`, `start_date` (if exists)
-  - [ ] Cannot update: `donor_id`, `child_id` (would be new sponsorship)
-  - [ ] Return updated sponsorship
-  - [ ] Test: 3 tests (update amount, update start_date, validation)
-
-- [ ] Create `EditSponsorshipDialog.tsx` OR reuse `SponsorshipForm`
-  - [ ] Show current values in form
-  - [ ] Only allow editing amount and start_date
-  - [ ] Donor/Child shown as read-only text
-  - [ ] Test: 3 tests (renders with data, updates amount, cancel)
-
-- [ ] Update `SponsorshipList.tsx`
-  - [ ] Add "Edit" button next to Delete/End/Reactivate
-  - [ ] Pass `onEdit(sponsorship)` callback
-  - [ ] Test: Edit button visible and calls callback
-
-- [ ] Update `SponsorshipsPage.tsx`
-  - [ ] Add edit dialog state
-  - [ ] Implement handleEdit
-  - [ ] Refresh list after edit
-  - [ ] Test: edit updates sponsorship
-
-#### Backend Routes
-
-```ruby
-# config/routes.rb
-resources :sponsorships, only: [:index, :create, :destroy] do
-  member do
-    put :end           # Soft delete (set end_date)
-    patch :reactivate  # Clear end_date
-  end
-end
-```
-
-### Technical Implementation
-
-#### Backend Controller (Full Code)
-
-```ruby
-# app/controllers/api/sponsorships_controller.rb
-class Api::SponsorshipsController < ApplicationController
-  # ... existing actions ...
-
-  def end
-    sponsorship = Sponsorship.find(params[:id])
-    sponsorship.update!(end_date: Date.current)
-    render json: sponsorship_json(sponsorship)
-  end
-
-  def destroy
-    sponsorship = Sponsorship.find(params[:id])
-
-    if sponsorship.has_donations?
-      render json: {
-        error: 'Cannot delete sponsorship with donations. Use End instead.'
-      }, status: :unprocessable_entity
-      return
-    end
-
-    sponsorship.destroy!
-    head :no_content
-  end
-
-  def reactivate
-    sponsorship = Sponsorship.find(params[:id])
-
-    if sponsorship.active?
-      render json: {
-        error: 'Sponsorship is already active'
-      }, status: :unprocessable_entity
-      return
-    end
-
-    sponsorship.update!(end_date: nil)
-    render json: sponsorship_json(sponsorship)
-  end
-
-  private
-
-  def sponsorship_json(sponsorship)
-    sponsorship.as_json(
-      include: {
-        donor: { only: :name },
-        child: { only: :name },
-        project: { only: :title }
-      },
-      methods: [:active]
-    ).merge(
-      donations_count: sponsorship.project.donations.count
-    )
-  end
-end
-```
-
-#### Backend Model
-
-```ruby
-# app/models/sponsorship.rb
-class Sponsorship < ApplicationRecord
-  # ... existing code ...
-
-  def has_donations?
-    project.donations.exists?
-  end
-end
-```
-
-#### Frontend Page Handler
-
-```tsx
-// src/pages/SponsorshipsPage.tsx
-const handleDelete = async (id: number) => {
-  const confirmed = window.confirm(
-    'Are you sure you want to delete this sponsorship? This action cannot be undone.'
-  );
-  if (!confirmed) return;
-
-  try {
-    await deleteSponsorship(id);
-    fetchSponsorships();
-  } catch (error: any) {
-    if (error.response?.status === 422) {
-      alert(error.response.data.error);
-    }
-  }
-};
-
-const handleEnd = async (id: number) => {
-  await endSponsorship(id);
-  fetchSponsorships();
-};
-
-const handleReactivate = async (id: number) => {
-  await reactivateSponsorship(id);
-  fetchSponsorships();
-};
-```
-
-### Files to Modify
-
-**Backend:**
-- `app/models/sponsorship.rb` - Add `has_donations?` method
-- `app/controllers/api/sponsorships_controller.rb` - Add end/reactivate actions, modify destroy
-- `config/routes.rb` - Add end/reactivate routes
-- `spec/models/sponsorship_spec.rb` - Add 2 tests for has_donations?
-- `spec/requests/api/sponsorships_spec.rb` - Add 8 tests (3 delete, 3 reactivate, 2 end)
-
-**Frontend:**
-- `src/types/sponsorship.ts` - Add `donations_count: number`
-- `src/api/client.ts` - Add endSponsorship, deleteSponsorship, reactivateSponsorship
-- `src/api/client.test.ts` - Add 3 tests
-- `src/components/SponsorshipList.tsx` - Conditional button rendering
-- `src/components/SponsorshipList.test.tsx` - Add 3 button visibility tests
-- `src/pages/SponsorshipsPage.tsx` - Add handlers
-- `src/pages/SponsorshipsPage.test.tsx` - Add 2 tests
-
-### Test Plan
-
-#### Backend RSpec Tests (10 new)
-
-**Sponsorship Model:**
-1. `has_donations?` returns true when donations exist
-2. `has_donations?` returns false when no donations
-
-**Delete Action:**
-3. Successfully deletes sponsorship without donations
-4. Returns 422 when donations exist (with error message)
-5. Returns 404 when sponsorship not found
-
-**End Action:**
-6. Successfully sets end_date
-7. Returns 404 when sponsorship not found
-
-**Reactivate Action:**
-8. Successfully clears end_date for ended sponsorship
-9. Returns 422 when sponsorship already active
-10. Returns 404 when sponsorship not found
-
-#### Frontend Jest Tests (8 new)
-
-**API Client:**
-1. `endSponsorship(id)` calls PUT /api/sponsorships/:id/end
-2. `deleteSponsorship(id)` calls DELETE /api/sponsorships/:id
-3. `reactivateSponsorship(id)` calls PATCH /api/sponsorships/:id/reactivate
-
-**SponsorshipList:**
-4. Shows "Delete" button when active + donations_count = 0
-5. Shows "End" button when active + donations_count > 0
-6. Shows "Reactivate" button when not active
-
-**SponsorshipsPage:**
-7. Delete with confirmation calls API and refreshes list
-8. Reactivate calls API and refreshes list
-
-#### Cypress E2E Test (1 scenario)
-
-- Navigate to Sponsorships page
-- Create new sponsorship (no donations yet)
-- Verify "Delete" button appears
-- Click delete → Confirm → Verify removed from list
-- Create sponsorship again
-- Create donation for sponsorship
-- Verify "End" button appears (not "Delete")
-- Click end → Verify status changes to ended
-- Verify "Reactivate" button appears
-- Click reactivate → Verify status changes to active
-
-### UX Considerations
-
-#### Why This Design?
-
-**Delete vs End:**
-- Delete = "I made a mistake, remove this completely" (no financial history)
-- End = "This sponsorship relationship concluded" (preserve donation history)
-
-**Automatic Choice:**
-- User doesn't need to understand difference
-- System automatically shows correct action based on donations
-- Prevents data integrity issues (orphaned donations)
-
-**Confirmation Required:**
-- Delete: Yes (irreversible, removes from database)
-- End: No (reversible via Reactivate, just changes status)
-- Reactivate: No (reversible via End, simple state toggle)
-
-#### Error Handling
-
-If user somehow triggers DELETE with donations (shouldn't happen via UI):
-- Backend returns 422 with clear message
-- Frontend shows alert: "Cannot delete sponsorship with donations. Use End instead."
-- User sees "End" button after alert dismissal
-
-### Related Tickets
-
-- TICKET-010: Sponsorships page + original End functionality ✅
-- TICKET-054: Create sponsorship (moved to TICKET-010) - needed to test delete before donations
-- TICKET-053: Sponsorships page filters (complementary feature)
-
-### Migration Notes
-
-**Backward Compatibility:**
-- Existing "End" functionality preserved (just renamed endpoint)
-- DELETE endpoint changes behavior (now conditional)
-- Frontend must update to use new endpoints
-
-**Data Migration:**
-- No database schema changes required
-- Existing ended sponsorships will show "Reactivate" button (safe, reversible)
+---
+author: both
+created: 2025-10-22
+updated: 2026-06-24
+tags: [project, ticket, sponsorship, backend, frontend]
+---
+
+# Epic 2 — TICKET-055: Sponsorship lifecycle actions (delete, end with date, reactivate, edit)
+
+**Parent epic:** [[epic-2-sponsorship-lifecycle]]
+**Status:** 🔵 In Progress
+**Depends on:** none (model, StandardDialog, and routes all exist)
+**Unblocks:** TICKET-080 (sponsorship E2E tests)
+
+---
+
+## Business context
+
+**Problem / user story**
+Admin can create sponsorships but cannot manage them after creation. There is no way to delete a mistakenly created sponsorship, choose an end date, reactivate an ended sponsorship, or correct the monthly amount. The current destroy endpoint does a soft-end unconditionally regardless of whether donations exist.
+
+**Scope boundary**
+Delivers: conditional delete (hard-delete when no donations) vs end (soft-end when donations exist), reactivate, custom end date via date picker dialog, and edit of monthly amount and start date. The correct action button is shown automatically based on sponsorship state.
+Does not deliver: Stripe webhook sponsorship creation (separate epic), reporting on sponsorships (separate epic), admin override to delete a sponsorship that has donations.
+
+**Acceptance criteria**
+1. Admin can hard-delete an active sponsorship that has no donations. The sponsorship disappears from the list.
+2. Admin cannot hard-delete an active sponsorship that has donations. The backend returns 422 with a clear error message.
+3. Admin can end an active sponsorship with donations by selecting an end date. The sponsorship shows as ended with the chosen date.
+4. Admin can end a sponsorship without providing an end date. It defaults to today.
+5. Admin can reactivate an ended sponsorship. The sponsorship returns to active state.
+6. Admin cannot reactivate a sponsorship that is already active. The backend returns 422.
+7. Admin can edit the monthly amount and start date of any sponsorship. Donor and child cannot be changed.
+8. The sponsorship list shows "Delete" for active sponsorships with no donations, "End" for active sponsorships with donations, and "Reactivate" for ended sponsorships.
+9. Each sponsorship in the list includes a `donations_count` value that drives the button logic.
+10. Delete requires a confirmation dialog before the request is sent.
+11. End opens a date picker dialog pre-filled with today's date.
+12. Reactivate and edit do not require confirmation dialogs.
+
+---
+
+## UX requirements
+
+**Interaction pattern**
+Conditional action button: the single action button on each sponsorship card changes label and behaviour based on state. This is the same conditional render pattern used in the Donations read-only enforcement (Epic 1). The admin should never see a button for an action that would fail.
+
+**Visual requirements**
+- Delete: uses destructive `color="error"` with a `StandardDialog` confirmation (see design-guide.md dialog pattern).
+- End: opens a `StandardDialog` containing a MUI `DatePicker` (size="small"). Default value: today. Submit button labelled "End Sponsorship".
+- Edit: opens a `StandardDialog` containing a form with monthly amount and start date fields. Donor and child rendered as read-only text, not inputs.
+- Reactivate: direct API call, no dialog.
+- All new dialogs use `StandardDialog`, not bare MUI `Dialog` — this is non-negotiable.
+
+---
+
+## Technical constraints
+
+**API / data contracts**
+
+Existing endpoint changed:
+- `DELETE /api/sponsorships/:id` — now hard-deletes if no donations; returns 422 `{ error: "..." }` if donations exist
+
+New endpoints:
+- `PUT /api/sponsorships/:id/end` — accepts optional `end_date` (ISO date string); defaults to today if absent. Returns updated sponsorship JSON.
+- `PATCH /api/sponsorships/:id/reactivate` — clears end_date. Returns 422 `{ error: "..." }` if already active. Returns updated sponsorship JSON.
+- `PUT /api/sponsorships/:id` — accepts `monthly_amount` and `start_date`. Rejects changes to `donor_id` and `child_id`. Returns updated sponsorship JSON.
+
+`SponsorshipPresenter` must include `donations_count` (integer) in all responses. This is a direct count from `sponsorship.donations` — not via the project.
+
+**Patterns to follow**
+- `SponsorshipPresenter` in `app/presenters/sponsorship_presenter.rb` — add `donations_count` field there, not inline in the controller.
+- Controller uses `save!`/`update!`/`find` with global error handlers (`RecordNotFound` → 404, `RecordInvalid` → 422) — no if/rescue for these cases.
+- Routes use member block inside `resources :sponsorships` — same pattern as `resources :children`.
+- `StandardDialog` from `src/components/StandardDialog.tsx` for all new dialogs — see existing `SponsorshipModal` for usage reference.
+- TypeScript `Sponsorship` interface in `src/types/sponsorship.ts` — add `donations_count: number` there and export via barrel.
+
+**Architecture decisions**
+- `has_donations?` on the `Sponsorship` model checks `donations.exists?` using the direct `has_many :donations` association — not via project. This is correct per the FK structure.
+- Delete guard is enforced at the API layer. The frontend shows the correct button, but the backend must reject an invalid delete independently.
+- `end_date` validation: an end date in the future is not valid (would misrepresent the sponsorship as ended before it is). Backend enforces this.
+
+---
+
+## Quality requirements
+
+**Test scenarios**
+Model:
+- `has_donations?` returns true when the sponsorship has at least one donation.
+- `has_donations?` returns false when the sponsorship has no donations.
+
+Request specs (backend):
+- `DELETE /api/sponsorships/:id`: hard-deletes when no donations; returns 422 with message when donations exist; returns 404 for unknown id.
+- `PUT /api/sponsorships/:id/end`: sets end_date to today when no date provided; sets end_date to provided date; returns 404 for unknown id.
+- `PATCH /api/sponsorships/:id/reactivate`: clears end_date for ended sponsorship; returns 422 for already-active sponsorship; returns 404 for unknown id.
+- `PUT /api/sponsorships/:id`: updates monthly_amount; updates start_date; returns 422 when monthly_amount is invalid; returns 404 for unknown id.
+
+Frontend Jest:
+- SponsorshipList renders "Delete" for active with donations_count 0, "End" for active with donations_count > 0, "Reactivate" for inactive.
+- EndSponsorshipDialog renders with today as default date, allows selecting a different date, calls onConfirm with the selected date, closes on cancel.
+- EditSponsorshipDialog renders current values, submits updated amount, closes on cancel.
+- SponsorshipsPage: delete confirmation dialog appears; confirmed delete calls API and refreshes list; reactivate calls API and refreshes list.
+
+**Edge cases**
+- Admin attempts to delete via API directly on a sponsorship with donations — backend returns 422 regardless of frontend state.
+- `end_date` provided in the future — backend returns 422.
+- `donor_id` or `child_id` submitted in a PATCH/PUT body — backend ignores them (not permitted in strong params).
+
+---
+
+## Security considerations
+
+Delete and end are irreversible or hard to reverse. Both are guarded at the API layer. The frontend button state is a UX convenience — no security boundary. Admin-only application so no additional authorisation tier needed beyond the existing JWT check.
+
+---
+
+## Implementation notes
+
+**In-progress state (2026-06-24)**
+- `spec/models/sponsorship_spec.rb` has one `has_donations?` test staged (true case only). The false case is missing. The `has_donations?` method does not exist on the model yet.
+- All controller, route, presenter, and frontend changes are not started.
+
+*(Continue filling during work.)*
+
+---
+
+## Post-ticket check
+
+- [ ] Acceptance criteria met — verify each criterion.
+- [ ] All automated tests for this ticket pass.
+- [ ] If this ticket touched the dashboard UI: every interaction verified against `docs/design-guide.md`. New patterns added to the guide before committing.
+- [ ] If any test broke during this ticket: root cause fixed (not the test). Finding logged.
+- [ ] **Bubble up** — Did this ticket reveal anything that changes the epic scope, spec, business logic, or future ticket scope? If yes: update the relevant files now. Do not carry this forward.
+- [ ] **Diffuse down** — Did this ticket establish new patterns, API contracts, or architectural decisions that the next ticket depends on? If yes: update the next ticket's Technical constraints section now, before work on it begins.
+- [ ] `docs/notes.md` updated with anything unexpected.
+- [ ] Work committed.
+- **Notify Michael: state which ticket is done, what was delivered, and what the next ticket is. Stop here.**
