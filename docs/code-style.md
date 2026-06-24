@@ -149,6 +149,30 @@ Each entry names the pattern, the primary file location, and the reason it was c
 
 ---
 
+## Pre-ticket refactor check
+
+Run this before writing any code for a ticket. It takes 5 minutes and prevents structural debt from compounding.
+
+**Step 1 — Read the files the ticket will touch.**
+Open every file listed in the ticket scope. Do not skim. Read the full method bodies for any method the ticket will extend or call.
+
+**Step 2 — Check each file against the smell list.**
+For each file ask:
+- Would adding this ticket's code make any existing smell worse? (duplication, long method, god object)
+- Is there naming inconsistency that will confuse new code placed alongside it?
+- Is there dead code or a stale comment that the new code will sit next to?
+
+**Step 3 — Decide: refactor first, or proceed.**
+If any answer is yes, do the refactor as a separate commit with a `refactor:` prefix before the ticket work starts. Keep it strictly non-functional — same behaviour, different structure. If no, proceed.
+
+**Step 4 — Log the outcome.**
+Write one line in the ticket's Implementation notes: `Pre-ticket check: [files read] — [what was refactored, or "nothing needed"]`.
+If a refactor commit was made, add a row to the Refactoring log below.
+
+**Rule:** The refactor commit must land before the first feature commit for the ticket. Never mix refactor and feature changes in the same commit.
+
+---
+
 ## Refactoring log
 
 | Date | What changed | Why | Commit |

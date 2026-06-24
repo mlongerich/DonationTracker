@@ -84,8 +84,9 @@ Tickets and epics describe **what** must be delivered and the constraints that a
 1. **New idea during work?** → Add to docs/BACKLOG.md, run `/compact`
 2. **Starting a new epic?** → Activate via `/epic`, read current codebase, fill full template. Stubs for future epics only.
 3. **Starting a new ticket?** → Activate via `/ticket`, read current codebase, fill full template. Do not pre-write future tickets.
-4. **Implementing?** → Follow TDD workflow
-5. **Done?** → Complete post-ticket checks, move ticket file to `tickets/completed/`, update `tickets/README.md` (add to completed list, remove from planned section, update link path, update stats)
+4. **Before first line of code?** → Run pre-ticket refactor check (`docs/code-style.md §Pre-ticket refactor check`). Refactor commit first if needed, then implement.
+5. **Implementing?** → Follow TDD workflow
+6. **Done?** → Complete post-ticket checks, move ticket file to `tickets/completed/`, update `tickets/README.md` (add to completed list, remove from planned section, update link path, update stats)
 
 ### Ticket Template
 

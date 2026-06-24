@@ -71,6 +71,20 @@ pytest tests/ -q --tb=no  # adapt path/command to project
 
 ---
 
+## Step 3b – Pre-ticket refactor check (before writing any code)
+
+After the ticket is written and before the first implementation commit, run the check in `docs/code-style.md §Pre-ticket refactor check`:
+
+1. Read every file the ticket will touch.
+2. Check each against the smell list in `docs/code-style.md §Code smells to watch for`.
+3. If a smell would be made worse by the ticket's code: create a `refactor:` commit first. Keep it strictly non-functional.
+4. Log the outcome in the ticket's Implementation notes section.
+5. Log any refactor commit in `docs/code-style.md §Refactoring log`.
+
+This step is skipped when the ticket is being *written* — it runs when implementation is about to begin.
+
+---
+
 ## Step 4 – Fill every section
 
 Fill ALL sections of the template. No `{{placeholder}}` text may remain in the output file.
