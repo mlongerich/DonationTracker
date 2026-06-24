@@ -85,7 +85,7 @@ Tickets and epics describe **what** must be delivered and the constraints that a
 2. **Starting a new epic?** → Activate via `/epic`, read current codebase, fill full template. Stubs for future epics only.
 3. **Starting a new ticket?** → Activate via `/ticket`, read current codebase, fill full template. Do not pre-write future tickets.
 4. **Implementing?** → Follow TDD workflow
-5. **Done?** → Update ticket, commit with ticket reference
+5. **Done?** → Complete post-ticket checks, move ticket file to `tickets/completed/`, update `tickets/README.md` (add to completed list, remove from planned section, update link path, update stats)
 
 ### Ticket Template
 

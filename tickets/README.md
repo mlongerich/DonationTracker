@@ -105,6 +105,9 @@ Tickets are grouped into thin vertical slice epics. See `epics/README.md` for th
 - [TICKET-136: Production Google OAuth Setup](completed/TICKET-136-production-google-oauth-setup.md) - ✅ Complete (2026-02-17)
 - [TICKET-137: Production Infrastructure & Deployment](completed/TICKET-137-production-infrastructure-deployment.md) - ✅ Complete (2026-02-17)
 - [TICKET-123: Projects Extended E2E Tests](completed/TICKET-123-projects-extended-e2e-tests.md) - ✅ Complete (2026-03-17)
+- [TICKET-055: Sponsorship Lifecycle Actions](completed/TICKET-055-sponsorship-reactivate-delete-actions.md) - ✅ Complete (2026-06-24)
+- [TICKET-135: Fix [skip-docs] Commit Tag](completed/TICKET-135-fix-skip-docs-commit-tag.md) - ✅ Complete (2026-06-24)
+- [TICKET-140: Replace HTTP Test Cleanup with cy.task](completed/TICKET-140-replace-test-cleanup-endpoint-with-cy-task.md) - ✅ Complete (2026-06-24)
 
 ### 🔵 In Progress Tickets
 
@@ -180,7 +183,6 @@ Tickets are grouped into thin vertical slice epics. See `epics/README.md` for th
 
 #### Sponsorship & Children Features
 - [TICKET-048: Stripe Sponsorship & Child Extraction](TICKET-048-stripe-sponsorship-child-extraction.md) - 📋 Planned (🟡 Medium, M)
-- [TICKET-055: Sponsorship Management Actions](TICKET-055-sponsorship-reactivate-delete-actions.md) - ✅ Complete (🟡 Medium, S)
 - [TICKET-058: Donor Sponsorship List Endpoint](TICKET-058-donor-sponsorship-list-endpoint.md) - 📋 Planned (🟢 Low, S)
 - [TICKET-059: Child Info Display on Donation Pages](TICKET-059-child-info-display-donation-pages.md) - 📋 Planned (🟡 Medium, S)
 - [TICKET-061: Auto-Create Sponsorship from Donation](TICKET-061-auto-create-sponsorship-from-donation.md) - 📋 Planned (🟡 Medium, M)
@@ -226,9 +228,9 @@ Tickets are grouped into thin vertical slice epics. See `epics/README.md` for th
 ## Quick Stats
 
 - **Total Tickets:** 120
-- **Completed:** 68 (57%)
+- **Completed:** 71 (59%)
 - **In Progress:** 0
-- **Planned:** 50
+- **Planned:** 47
 - **Blocked:** 0
 - **Estimated Hours Remaining:** ~193.5 hours (~4.8 weeks)
 - **Deferred/Accepted Risk:** 1

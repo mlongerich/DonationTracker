@@ -147,6 +147,19 @@ After writing the ticket:
 
 ---
 
+## Step 7 – Completing a ticket
+
+When all post-ticket check items are ticked:
+1. Move the ticket file to `tickets/completed/` (use `git mv`).
+2. Update `tickets/README.md`:
+   - Add entry to the ✅ Completed Tickets section with completion date.
+   - Remove the entry from the relevant planned/in-progress section.
+   - Update the link path to `completed/TICKET-XXX-name.md`.
+   - Update Quick Stats (Completed +1, Planned -1).
+3. Commit as part of the completion commit or as a follow-up docs commit.
+
+---
+
 ## Invariants
 
 - **What, not how.** Tickets describe what must be delivered and what constraints apply. They do not prescribe how the developer writes the code. No code samples, no pseudocode, no function signatures, no implementation steps. The developer reads the acceptance criteria, the constraints, and the codebase — then decides how to write it. If a ticket tells a developer which lines to write, it is wrong.
