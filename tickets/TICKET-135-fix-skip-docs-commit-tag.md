@@ -8,7 +8,7 @@ tags: [project, ticket, tooling, pre-commit]
 # Standalone — TICKET-135: Fix [skip-docs] commit message tag in pre-commit hook
 
 **Parent epic:** none (developer tooling fix)
-**Status:** Not started
+**Status:** ✅ Complete
 **Depends on:** none
 **Unblocks:** none
 
