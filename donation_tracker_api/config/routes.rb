@@ -35,7 +35,12 @@ Rails.application.routes.draw do
       resources :sponsorships, only: [ :index ]
     end
 
-    resources :sponsorships, only: [ :index, :create, :destroy ]
+    resources :sponsorships, only: [ :index, :create, :update, :destroy ] do
+      member do
+        put :end
+        patch :reactivate
+      end
+    end
 
     # Search endpoint
     get "search/project_or_child", to: "search#project_or_child"

@@ -14,6 +14,7 @@ export interface Sponsorship {
   active: boolean;
   end_date?: string | null;
   last_donation_date?: string | null;
+  donations_count: number;
 }
 
 /**

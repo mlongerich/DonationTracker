@@ -8,7 +8,7 @@ tags: [project, ticket, sponsorship, backend, frontend]
 # Epic 2 — TICKET-055: Sponsorship lifecycle actions (delete, end with date, reactivate, edit)
 
 **Parent epic:** [[epic-2-sponsorship-lifecycle]]
-**Status:** 🔵 In Progress
+**Status:** ✅ Complete
 **Depends on:** none (model, StandardDialog, and routes all exist)
 **Unblocks:** TICKET-080 (sponsorship E2E tests)
 

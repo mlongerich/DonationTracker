@@ -33,7 +33,8 @@ class SponsorshipPresenter < BasePresenter
       project_id: object.project_id,
       start_date: object.calculated_start_date,
       last_donation_date: object.last_donation_date,
-      project_title: object.project&.title
+      project_title: object.project&.title,
+      donations_count: object.donations.count
     }
   end
 end

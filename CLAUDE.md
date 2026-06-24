@@ -644,7 +644,14 @@ const DonationList = ({ donations, onFilterChange }) => {
 - ChildList - Pure presentation
 - DonorList - Pure presentation
 - ProjectList - Pure presentation
-- SponsorshipList - Pure presentation
+- SponsorshipList - Pure presentation (conditional action buttons: Delete/End/Reactivate based on `active` + `donations_count`)
+
+**SponsorshipList Action Button Logic (TICKET-055):**
+- `active && donations_count === 0` → Delete (`color="error"`) + confirmation dialog
+- `active && donations_count > 0` → End (`color="warning"`) + EndSponsorshipDialog (DatePicker)
+- `!active` → Reactivate (`color="success"`) + direct API call
+- Edit button always visible
+- `donations_count` comes from presenter field, not inline controller logic
 
 **Filter Pattern:**
 - Filters in separate component (e.g., DonationFilters)

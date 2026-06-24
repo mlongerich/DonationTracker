@@ -17,9 +17,17 @@
 
 ## 🚀 Project Status
 
-**Last Updated:** 2026-03-17
+**Last Updated:** 2026-06-24
 
 **Latest Milestones:**
+- TICKET-055 - Sponsorship Lifecycle Actions ✅ (2026-06-24)
+  - **Conditional Delete vs End:** Active sponsorships with no donations get a Delete button (hard-delete, 204); with donations get an End button (PUT /end, sets end_date)
+  - **End Date Dialog:** EndSponsorshipDialog with MUI DatePicker, default today, max today, rejects future dates at backend (422)
+  - **Reactivate:** PATCH /reactivate clears end_date; 422 if already active
+  - **Edit Dialog:** EditSponsorshipDialog allows changing monthly_amount and start_date only; donor and child are read-only
+  - **donations_count field:** Added to SponsorshipPresenter; drives SponsorshipList button logic
+  - **Model method:** has_donations? uses donations.exists? via direct has_many association
+  - See tickets/TICKET-055-sponsorship-reactivate-delete-actions.md for full details
 - TICKET-123 - Projects Extended E2E Tests ✅ (2026-03-17)
   - **System Project E2E Tests:** 3 new tests validating "General Donation" has no action buttons, non-system projects show buttons, and archive filter doesn't hide system projects
   - **Strengthened Archive Filter Test:** Creates a real archived project via API to prove the toggle works before verifying General Donation remains visible in all states

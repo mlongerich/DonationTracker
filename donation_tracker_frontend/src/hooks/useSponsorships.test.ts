@@ -64,17 +64,49 @@ describe('useSponsorships', () => {
     });
   });
 
-  it('ends sponsorship successfully', async () => {
+  it('deletes sponsorship successfully', async () => {
     (apiClient.delete as jest.Mock).mockResolvedValue({});
 
     const { result } = renderHook(() => useSponsorships());
 
     let response;
     await act(async () => {
-      response = await result.current.endSponsorship(1);
+      response = await result.current.deleteSponsorship(1);
     });
 
     expect(response).toEqual({ success: true });
     expect(apiClient.delete).toHaveBeenCalledWith('/api/sponsorships/1');
+  });
+
+  it('ends sponsorship successfully', async () => {
+    (apiClient.put as jest.Mock).mockResolvedValue({});
+
+    const { result } = renderHook(() => useSponsorships());
+
+    let response;
+    await act(async () => {
+      response = await result.current.endSponsorship(1, '2025-12-31');
+    });
+
+    expect(response).toEqual({ success: true });
+    expect(apiClient.put).toHaveBeenCalledWith('/api/sponsorships/1/end', {
+      end_date: '2025-12-31',
+    });
+  });
+
+  it('reactivates sponsorship successfully', async () => {
+    (apiClient.patch as jest.Mock).mockResolvedValue({});
+
+    const { result } = renderHook(() => useSponsorships());
+
+    let response;
+    await act(async () => {
+      response = await result.current.reactivateSponsorship(1);
+    });
+
+    expect(response).toEqual({ success: true });
+    expect(apiClient.patch).toHaveBeenCalledWith(
+      '/api/sponsorships/1/reactivate'
+    );
   });
 });

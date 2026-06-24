@@ -14,12 +14,18 @@ import { formatCurrency } from '../utils/currency';
 
 interface SponsorshipListProps {
   sponsorships: Sponsorship[];
-  onEndSponsorship: (id: number) => void;
+  onDelete: (id: number) => void;
+  onEnd: (id: number) => void;
+  onReactivate: (id: number) => void;
+  onEdit: (sponsorship: Sponsorship) => void;
 }
 
 const SponsorshipList: React.FC<SponsorshipListProps> = ({
   sponsorships,
-  onEndSponsorship,
+  onDelete,
+  onEnd,
+  onReactivate,
+  onEdit,
 }) => {
   if (sponsorships.length === 0) {
     return (
@@ -57,16 +63,46 @@ const SponsorshipList: React.FC<SponsorshipListProps> = ({
               </TableCell>
               <TableCell>{sponsorship.active ? 'Active' : 'Ended'}</TableCell>
               <TableCell>
-                {sponsorship.active && (
+                {sponsorship.active ? (
+                  sponsorship.donations_count === 0 ? (
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      color="error"
+                      onClick={() => onDelete(sponsorship.id)}
+                      sx={{ mr: 1 }}
+                    >
+                      Delete
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      color="warning"
+                      onClick={() => onEnd(sponsorship.id)}
+                      sx={{ mr: 1 }}
+                    >
+                      End
+                    </Button>
+                  )
+                ) : (
                   <Button
                     variant="outlined"
                     size="small"
-                    color="error"
-                    onClick={() => onEndSponsorship(sponsorship.id)}
+                    color="success"
+                    onClick={() => onReactivate(sponsorship.id)}
+                    sx={{ mr: 1 }}
                   >
-                    End
+                    Reactivate
                   </Button>
                 )}
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={() => onEdit(sponsorship)}
+                >
+                  Edit
+                </Button>
               </TableCell>
             </TableRow>
           ))}

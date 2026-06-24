@@ -8,7 +8,7 @@ tags: [project, ticket, testing, e2e, infrastructure]
 # Standalone — TICKET-140: Replace HTTP test cleanup endpoints with cy.task
 
 **Parent epic:** none (infrastructure prerequisite — must complete before Epic 1 and Epic 2 E2E work begins)
-**Status:** Not started
+**Status:** ✅ Complete
 **Depends on:** none
 **Unblocks:** Epic 1 E2E tests, Epic 2 E2E tests
 

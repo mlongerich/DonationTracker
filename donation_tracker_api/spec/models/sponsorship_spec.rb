@@ -306,6 +306,25 @@ RSpec.describe Sponsorship, type: :model do
     end
   end
 
+  describe "#has_donations?" do
+    it "returns true when sponsorship has donations" do
+      donor = create(:donor)
+      child = create(:child)
+      sponsorship = create(:sponsorship, donor: donor, child: child)
+      create(:donation, donor: donor, sponsorship: sponsorship)
+
+      expect(sponsorship.has_donations?).to be true
+    end
+
+    it "returns false when sponsorship has no donations" do
+      donor = create(:donor)
+      child = create(:child)
+      sponsorship = create(:sponsorship, donor: donor, child: child)
+
+      expect(sponsorship.has_donations?).to be false
+    end
+  end
+
   describe "Ransack security whitelists" do
     describe ".ransackable_attributes" do
       it "returns whitelisted attributes for search" do

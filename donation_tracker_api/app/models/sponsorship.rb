@@ -56,6 +56,10 @@ class Sponsorship < ApplicationRecord
     end_date.nil?
   end
 
+  def has_donations?
+    donations.exists?
+  end
+
   def calculated_start_date
     donations.minimum(:date) || start_date || created_at&.to_date
   end
