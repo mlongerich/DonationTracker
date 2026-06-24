@@ -83,12 +83,12 @@ No new attack surface. The bypass still only affects the documentation check ste
 
 ## Post-ticket check
 
-- [ ] Acceptance criteria met — verify each criterion.
-- [ ] All automated tests for this ticket pass.
-- [ ] If this ticket touched the dashboard UI: every interaction verified against `docs/design-guide.md`. New patterns added to the guide before committing.
-- [ ] If any test broke during this ticket: root cause fixed (not the test). Finding logged.
-- [ ] **Bubble up** — Did this ticket reveal anything that changes the epic scope, spec, business logic, or future ticket scope? If yes: update the relevant files now. Do not carry this forward.
-- [ ] **Diffuse down** — Did this ticket establish new patterns, API contracts, or architectural decisions that the next ticket depends on? If yes: update the next ticket's Technical constraints section now, before work on it begins.
-- [ ] `docs/notes.md` updated with anything unexpected.
-- [ ] Work committed.
+- [x] Acceptance criteria met — fix verified in code: `cat .git/COMMIT_EDITMSG` only, `grep -qi` for case-insensitive match. Manual smoke test: commit with `[skip-docs]` tag will bypass; `[SKIP-DOCS]` will bypass; commit without tag still triggers validation.
+- [x] No automated tests — tooling fix only.
+- [x] UI not touched — N/A.
+- [x] No tests broke.
+- [x] **Bubble up** — Nothing to change in other tickets or epics.
+- [x] **Diffuse down** — No next ticket depends on this.
+- [x] `docs/notes.md` — nothing unexpected.
+- [x] Work committed (9afc70e).
 - **Notify Michael: state which ticket is done, what was delivered, and what the next ticket is. Stop here.**
