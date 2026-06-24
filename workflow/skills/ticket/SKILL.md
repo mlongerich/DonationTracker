@@ -150,7 +150,7 @@ After writing the ticket:
 ## Invariants
 
 - **What, not how.** Tickets describe what must be delivered and what constraints apply. They do not prescribe how the developer writes the code. No code samples, no pseudocode, no function signatures, no implementation steps. The developer reads the acceptance criteria, the constraints, and the codebase — then decides how to write it. If a ticket tells a developer which lines to write, it is wrong.
-- **Just-in-time only.** A full ticket is written only when that ticket is about to be implemented — meaning the previous ticket in the epic is complete and Michael has confirmed to proceed. If asked to write tickets for future work in bulk, write stubs (title + one-liner) only and stop. Full detail comes from reading the actual codebase at implementation time, not from speculation.
+- **Just-in-time only (new work).** A full ticket is written only when that ticket is about to be implemented — meaning the previous ticket in the epic is complete and Michael has confirmed to proceed. If asked to write tickets for future work in bulk, write stubs (title + one-liner) only and stop. Full detail comes from reading the actual codebase at implementation time, not from speculation. **Never reduce an existing detailed ticket file to a stub** — if a file already exists with content, leave it as-is and refine it to the current template when the ticket activates.
 - Template read in Step 1 is non-negotiable. If `templates/ticket.md` cannot be read, stop and report.
 - Codebase read (Step 3) happens before filling technical sections. No section may be filled from memory alone.
 - The post-ticket check is always the last section – copy it verbatim, leave all boxes unchecked.

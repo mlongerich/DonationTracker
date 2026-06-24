@@ -148,7 +148,7 @@ The first ticket is created via `/ticket` immediately before work begins – not
 
 ## Invariants
 
-- **Just-in-time only.** A full epic is written only when that epic is about to become the active one. If the epic being requested is not the next to start, write a stub (title, one-sentence goal, depends-on, unblocks) and stop. Do not fill any other section. The full template is filled when the epic activates.
+- **Just-in-time only (new work).** A full epic is written only when that epic is about to become the active one. If creating a brand-new epic that is not the next to start, write a stub (title, one-sentence goal, depends-on, unblocks) and stop. The full template is filled when the epic activates. **Never reduce an existing detailed epic file to a stub** — if a file already exists with content, leave it as-is and refine it to the current template when the epic activates.
 - Template read in Step 1 is non-negotiable.
 - Planning context read (Step 2) happens before filling any section. Epic number and sequencing come from `docs/implementation-plan.md`, not from counting existing files.
 - The post-epic gate is always the last section – copy it verbatim, leave all boxes unchecked.
