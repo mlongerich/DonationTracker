@@ -1,5 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import SponsorshipsPage from './SponsorshipsPage';
 import apiClient from '../api/client';
 
@@ -94,7 +96,11 @@ describe('SponsorshipsPage', () => {
     });
     mockedApiClient.put.mockResolvedValue({ data: {} });
 
-    render(<SponsorshipsPage />);
+    render(
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <SponsorshipsPage />
+      </LocalizationProvider>
+    );
 
     await waitFor(() => {
       expect(screen.getByText('John Doe')).toBeInTheDocument();

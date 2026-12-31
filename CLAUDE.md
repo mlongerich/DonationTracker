@@ -900,7 +900,7 @@ bash scripts/test-backend.sh spec/models/donation_spec.rb
 bash scripts/test-backend.sh spec/models/donation_spec.rb:227
 ```
 
-**IMPORTANT:** Always use `scripts/test-backend.sh` to ensure `RAILS_ENV=test` is set. Running `docker-compose exec api bundle exec rspec` directly will use development environment and pollute your development database.
+**IMPORTANT:** Always use `scripts/test-backend.sh` because it sets both `RAILS_ENV=test` and a test `DATABASE_URL`. The api container points `DATABASE_URL` at the development database, which overrides `database.yml`, and specs truncate every table. `spec/rails_helper.rb` aborts if the database name does not end in `_test`.
 
 **See:** docs/project/tech-stack.md for complete command reference including:
 - Backend commands (rails console, rubocop, reek, rubycritic)
