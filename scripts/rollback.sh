@@ -96,14 +96,14 @@ rollback_backend() {
     log_error "Manual rollback required:"
     log_error "  1. Find previous working image: docker images | grep donation-tracker-api"
     log_error "  2. Tag it: docker tag donation-tracker-api:<hash> donation-tracker-api:latest"
-    log_error "  3. Restart: docker compose -f $COMPOSE_FILE restart api"
+    log_error "  3. Recreate the container: docker compose -f $COMPOSE_FILE up -d api"
     return 1
   fi
 
   # Database rollback (manual step)
   log_warn "⚠ If migrations were run, you need to rollback the database:"
   log_warn "  1. Find latest backup: ls -t ${BACKUP_DIR}/db_backup_*.sql | head -1"
-  log_warn "  2. Restore: docker compose -f $COMPOSE_FILE exec -T db psql -U donation_tracker donation_tracker_production < backup.sql"
+  log_warn "  2. Restore: docker compose -f $COMPOSE_FILE exec -T postgres psql -v ON_ERROR_STOP=1 --single-transaction -U donation_tracker donation_tracker_production < <backup file>"
 }
 
 rollback_frontend() {

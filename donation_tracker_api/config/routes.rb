@@ -7,7 +7,8 @@ Rails.application.routes.draw do
 
   # Authentication routes (OmniAuth)
   get "/auth/google_oauth2/callback", to: "auth#google_oauth2"
-  get "/auth/dev_login", to: "auth#dev_login"
+  # Dev login issues an admin token with no password. Never route it outside development and test.
+  get "/auth/dev_login", to: "auth#dev_login" if Rails.env.development? || Rails.env.test?
   delete "/auth/logout", to: "auth#logout"
   get "/auth/me", to: "auth#me"
 

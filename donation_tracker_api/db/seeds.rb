@@ -8,18 +8,20 @@
 #     MovieGenre.find_or_create_by!(name: genre_name)
 #   end
 
-# Create admin test user for development and testing
-# This user can authenticate via Google OAuth (@projectsforasia.com domain)
-User.find_or_create_by!(
-  provider: "google_oauth2",
-  uid: "admin_test_uid"
-) do |user|
-  user.email = "admin@projectsforasia.com"
-  user.name = "Admin User"
-  user.avatar_url = "https://via.placeholder.com/150"
-end
+# Create admin test user for development and testing only.
+# It backs /auth/dev_login, which signs in with no password, so it must never exist in production.
+unless Rails.env.production?
+  User.find_or_create_by!(
+    provider: "google_oauth2",
+    uid: "admin_test_uid"
+  ) do |user|
+    user.email = "admin@projectsforasia.com"
+    user.name = "Admin User"
+    user.avatar_url = "https://via.placeholder.com/150"
+  end
 
-puts "✅ Seeded admin user: admin@projectsforasia.com"
+  puts "✅ Seeded admin user: admin@projectsforasia.com"
+end
 
 # Create General Donation system project (required for application functionality)
 Project.find_or_create_by!(title: 'General Donation') do |project|

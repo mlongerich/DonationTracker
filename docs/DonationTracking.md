@@ -17,9 +17,14 @@
 
 ## 🚀 Project Status
 
-**Last Updated:** 2026-06-24
+**Last Updated:** 2026-12-31
 
 **Latest Milestones:**
+- Security Dependency Updates and Dev Login Fix ✅ (2026-12-31)
+  - **Rails Gems:** Rails 8.0.2.1 to 8.0.5.2 and patched versions of rack, puma, nokogiri, jwt, omniauth, oauth2, ransack, websocket-driver and others. bundle-audit reports no vulnerabilities
+  - **Frontend Packages:** Non breaking npm audit fixes, including axios 1.23.0 and react-router-dom 6.30.6. Advisories down from 80 to 47
+  - **Still Open:** The remaining frontend advisories need react-scripts replaced, cypress 16 or react-router 7. Rails 8.0 support ended 2026-10-07, so Rails 8.1 is the next upgrade
+  - **Dev Login Closed in Production:** /auth/dev_login is routed only in development and test, the action refuses elsewhere, and seeds skip the admin test user in production
 - TICKET-055 - Sponsorship Lifecycle Actions ✅ (2026-06-24)
   - **Conditional Delete vs End:** Active sponsorships with no donations get a Delete button (hard-delete, 204); with donations get an End button (PUT /end, sets end_date)
   - **End Date Dialog:** EndSponsorshipDialog with MUI DatePicker, default today, max today, rejects future dates at backend (422)
@@ -47,6 +52,8 @@
   - **Rollback:** Instant frontend rollback (`./scripts/rollback.sh frontend`), Docker tag rollback for backend
   - **Key Scripts:** deploy.sh, deploy-backend.sh, deploy-frontend.sh, health-check.sh, rollback.sh (1,370 lines total)
   - **Documentation:** deployment/AUTOMATED-DEPLOYMENT.md, deployment/MIGRATION-TO-SYMLINK.md
+  - **Fixes (2026-12-31):** deploy.sh now detects changes instead of deploying nothing and reporting success. Backups and restores use the `postgres` service, and the backend deploy waits for a healthy API
+  - **Tests:** `scripts/test-deploy-scripts.sh` covers deploy.sh, deploy-backend.sh and rollback.sh with a fake docker command
   - **Blocked Until:** Next feature deployment to validate end-to-end workflow
   - See tickets/TICKET-138-automated-deployment-script.md for implementation details
 - TICKET-137 - Production Infrastructure & Deployment ✅ (2026-02-17)
