@@ -23,25 +23,28 @@ describe('ReportsPage', () => {
     expect(screen.getByText(/generate a detailed report/i)).toBeInTheDocument();
   });
 
-  it('renders Start Date picker with default value of Jan 1 current year', () => {
-    renderWithProvider(<ReportsPage />);
+  describe('default date range', () => {
+    // Freeze the date, because on January 1 both pickers show the same value.
+    beforeEach(() => {
+      jest.useFakeTimers('modern').setSystemTime(new Date(2026, 5, 15));
+    });
 
-    const currentYear = new Date().getFullYear();
-    // MUI DatePicker renders the date value in a hidden input
-    const startDateInput = screen.getByDisplayValue(`01/01/${currentYear}`);
-    expect(startDateInput).toBeInTheDocument();
-  });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
 
-  it('renders End Date picker with default value of today', () => {
-    renderWithProvider(<ReportsPage />);
+    it('renders Start Date picker with default value of Jan 1 current year', () => {
+      renderWithProvider(<ReportsPage />);
 
-    const today = new Date();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-    const year = today.getFullYear();
+      // MUI DatePicker renders the date value in a hidden input
+      expect(screen.getByDisplayValue('01/01/2026')).toBeInTheDocument();
+    });
 
-    const endDateInput = screen.getByDisplayValue(`${month}/${day}/${year}`);
-    expect(endDateInput).toBeInTheDocument();
+    it('renders End Date picker with default value of today', () => {
+      renderWithProvider(<ReportsPage />);
+
+      expect(screen.getByDisplayValue('06/15/2026')).toBeInTheDocument();
+    });
   });
 
   it('renders generate report button', () => {

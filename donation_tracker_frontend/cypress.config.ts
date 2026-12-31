@@ -16,7 +16,11 @@ export default defineConfig({
       on('task', {
         'db:clean': () => {
           const repoRoot = path.resolve(__dirname, '..');
-          execSync('docker-compose exec -T api bundle exec rake test:cleanup', { cwd: repoRoot });
+          // Must target api-e2e (test database). The api service uses the development database.
+          execSync(
+            'docker-compose --profile e2e exec -T api-e2e bundle exec rake test:cleanup',
+            { cwd: repoRoot }
+          );
           return null;
         },
       });
