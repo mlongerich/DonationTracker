@@ -3,22 +3,19 @@
 require "rails_helper"
 
 RSpec.describe "POST /api/webhooks/stripe", type: :request do
+  include ActiveJob::TestHelper
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:secret) { "whsec_test_123" }
   let(:charge) { { id: "ch_1", object: "charge", status: "succeeded", paid: true } }
-  let(:importer) { instance_double(StripeChargeImporter, import: StripeChargeImporter::Result.new(status: :imported, donations: [])) }
 
   around do |example|
-    original_secret = ENV["STRIPE_WEBHOOK_SECRET"]
-    original_key = Stripe.api_key
+    original = ENV["STRIPE_WEBHOOK_SECRET"]
     ENV["STRIPE_WEBHOOK_SECRET"] = secret
-    Stripe.api_key = "rk_test_123"
     example.run
   ensure
-    ENV["STRIPE_WEBHOOK_SECRET"] = original_secret
-    Stripe.api_key = original_key
+    ENV["STRIPE_WEBHOOK_SECRET"] = original
   end
-
-  before { allow(StripeChargeImporter).to receive(:new).and_return(importer) }
 
   def payload(type)
     { id: "evt_1", object: "event", type: type, data: { object: charge } }.to_json
@@ -31,10 +28,15 @@ RSpec.describe "POST /api/webhooks/stripe", type: :request do
                                  headers: { "Stripe-Signature" => "t=#{timestamp},v1=#{signature}", "CONTENT_TYPE" => "application/json" }
   end
 
-  it "imports the charge from a signed charge.succeeded event" do
-    deliver(payload("charge.succeeded"))
+  it "queues the charge's import from a signed charge.succeeded event" do
+    expect { deliver(payload("charge.succeeded")) }.to have_enqueued_job(StripeChargeImportJob).with("ch_1")
+  end
 
-    expect(StripeChargeImporter).to have_received(:new).with(hash_including(id: "ch_1"), gateway: an_instance_of(StripeGateway))
+  it "waits a minute before importing, so Stripe can link the charge to its invoice" do
+    freeze_time do
+      expect { deliver(payload("charge.succeeded")) }
+        .to have_enqueued_job(StripeChargeImportJob).at(1.minute.from_now)
+    end
   end
 
   it "acknowledges the event" do
@@ -49,16 +51,13 @@ RSpec.describe "POST /api/webhooks/stripe", type: :request do
     expect(response).to have_http_status(:bad_request)
   end
 
-  it "does not import an event with a bad signature" do
-    deliver(payload("charge.succeeded"), signing_secret: "whsec_other")
-
-    expect(StripeChargeImporter).not_to have_received(:new)
+  it "does not queue an import for a bad signature" do
+    expect { deliver(payload("charge.succeeded"), signing_secret: "whsec_other") }
+      .not_to have_enqueued_job(StripeChargeImportJob)
   end
 
   it "acknowledges other events without importing" do
-    deliver(payload("customer.created"))
-
-    expect(StripeChargeImporter).not_to have_received(:new)
+    expect { deliver(payload("customer.created")) }.not_to have_enqueued_job(StripeChargeImportJob)
   end
 
   it "returns 503 when the webhook secret isn't set" do

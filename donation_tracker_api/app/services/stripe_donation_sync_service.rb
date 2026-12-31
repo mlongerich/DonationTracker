@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
-# Adds recent Stripe charges to the tracker. Runs on a schedule (daily or more often).
+# Backup path for Stripe donations. Runs once a day from the server's cron.
+#
+# The webhook (Webhooks::StripeController) adds charges within minutes. This
+# sync catches anything it missed, such as an import job lost to a restart.
 #
 # Each run:
 # 1. Lists every Stripe charge created in the lookback window (default 7 days)
@@ -19,6 +22,7 @@
 #
 # @see StripeChargeImporter for the per-charge rules
 # @see Internal::StripeSyncController for the endpoint cron calls
+# @see Webhooks::StripeController for the main path
 class StripeDonationSyncService
   DEFAULT_LOOKBACK_DAYS = 7
   COUNTED_STATUSES = %i[imported linked already_imported pending ignored].freeze
