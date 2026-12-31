@@ -3,7 +3,7 @@
 **Status:** Ready for review
 **Owner:** Michael
 
-The tracker adds Stripe donations by itself. A scheduled job on the server runs the sync at least once a day, and an optional Stripe webhook adds each payment within minutes. Nobody needs to copy rows from the PFA Online Payments sheet any more.
+The tracker adds Stripe donations by itself. A Stripe webhook is the main path and adds each payment within a couple of minutes. A scheduled sync on the server runs once a day as the backup, so a missed webhook still lands within a day. Nobody needs to copy rows from the PFA Online Payments sheet any more.
 
 ---
 
@@ -11,34 +11,33 @@ The tracker adds Stripe donations by itself. A scheduled job on the server runs 
 
 ```mermaid
 flowchart LR
-  cron[Server cron, every 6 hours] -->|POST /internal/stripe/sync| sync[StripeDonationSyncService]
-  stripe[Stripe webhook charge.succeeded] -->|POST /api/webhooks/stripe| importer
-  sync -->|each charge from the last 7 days| importer[StripeChargeImporter]
+  stripe[Stripe webhook charge.succeeded] -->|POST /api/webhooks/stripe| job[StripeChargeImportJob, 1 minute later]
+  job -->|charge read fresh from Stripe| importer[StripeChargeImporter]
+  cron[Backup, server cron once a day] -->|POST /internal/stripe/sync| sync[StripeDonationSyncService]
+  sync -->|each charge from the last 7 days| importer
   sync -->|every charge still waiting| importer
   importer -->|matched| donation[Donation, through the app's own model]
   importer -->|donation entered by hand| link[Stripe IDs copied onto it]
   importer -->|cannot decide| pending[StripePendingCharge]
 ```
 
-1. The server's cron calls the running API on its own loopback port. No second Rails process starts, so the API container's memory limit is not touched.
-2. The sync lists every Stripe charge from the last 7 days and hands each one to the importer.
-3. It also retries every charge still waiting for manual entry, however old.
-4. The webhook, when switched on, hands each successful charge to the same importer straight away.
+1. Stripe sends `charge.succeeded` to the webhook. The endpoint checks the Stripe signature, queues an import job for one minute later and answers 200 straight away.
+2. The job reads the charge from the Stripe API by ID and hands it to the importer. The minute's wait lets Stripe finish linking a subscription payment to its invoice. Reading the charge fresh means the webhook endpoint's API version in Stripe doesn't matter.
+3. The job runs inside the API process on the async queue, so there is no worker or Redis to run. A job that fails is retried twice, 5 minutes apart.
+4. Once a day the server's cron calls the running API on its own loopback port. The sync lists every Stripe charge from the last 7 days, adds anything the webhook missed and retries every charge still waiting for manual entry. No second Rails process starts, so the API container's memory limit is not touched.
 
 ---
 
-## Webhook or scheduled job
+## Webhook first, sync as backup
 
-Both are in this change, and the scheduled job is the one to rely on.
-
-| | Scheduled sync | Webhook |
+| | Webhook (main) | Daily sync (backup) |
 |---|---|---|
-| Delay | Up to 6 hours | Minutes |
-| Misses a payment when the server is down | No, the next run catches it | Stripe retries for 3 days |
-| Setup | Cron line and two keys | Stripe endpoint and a third key |
-| Exposure | Server only, nginx does not proxy /internal | Public URL, checked by Stripe signature |
+| Delay | About 1 to 2 minutes | Up to a day |
+| When the server is down | Stripe retries the event for up to 3 days | The next run catches it |
+| When the API restarts with a job queued | The job is lost, the sync picks the charge up | Not affected |
+| Exposure | Public URL, checked by Stripe signature | Server only, nginx does not proxy /internal |
 
-The scheduled sync meets the daily target alone. The webhook is optional and can be added later without code changes.
+Both paths go through the same importer, so a charge seen by both is added once.
 
 ---
 
@@ -84,38 +83,68 @@ Set these in the server's `.env`, next to `docker-compose.prod.yml`, then recrea
 
 | Variable | Required | What it is |
 |---|---|---|
-| STRIPE_API_KEY | Yes | Restricted Stripe key with read access to Charges, Customers, Invoices and Prices. Nothing else. |
-| STRIPE_SYNC_TOKEN | Yes | Shared secret the cron job sends. Generate with `openssl rand -hex 32`. |
-| STRIPE_WEBHOOK_SECRET | No | Signing secret (whsec_...) of the Stripe webhook endpoint. Leave blank to skip the webhook. |
+| STRIPE_API_KEY | Yes | Restricted Stripe key with read access to Charges, Customers, Invoices and Prices. Nothing else. Both paths use it. |
+| STRIPE_WEBHOOK_SECRET | Yes | Signing secret (whsec_...) of the Stripe webhook destination. |
+| STRIPE_SYNC_TOKEN | Yes | Shared secret the backup cron job sends. Generate with `openssl rand -hex 32`. |
 
-Without STRIPE_API_KEY or STRIPE_SYNC_TOKEN the sync endpoint answers 503 and changes nothing.
+Without STRIPE_WEBHOOK_SECRET the webhook answers 503, and without STRIPE_SYNC_TOKEN the sync endpoint does. Neither changes anything then.
 
 ---
 
 ## Deploying
 
-1. Deploy the code. The container runs the new migration on start.
-2. In Stripe, go to Developers, then API keys, then Create restricted key. Give it read access to Charges, Customers, Invoices and Prices.
-3. Add STRIPE_API_KEY and STRIPE_SYNC_TOKEN to `.env` and run `docker compose -f docker-compose.prod.yml up -d api`.
-4. Run the sync once by hand and read the counts it prints.
+### 1. Restricted API key
+
+1. In the Stripe Dashboard, in live mode, open Developers, then API keys, then Create restricted key.
+2. Name it "Donation tracker sync".
+3. Set Read on Charges, Customers, Invoices and Prices. Leave everything else at None.
+4. Create the key and copy it (rk_live_...) into STRIPE_API_KEY in the server's `.env`.
+
+### 2. Webhook destination
+
+1. In the Stripe Dashboard, in live mode, open Developers, then Webhooks, then Add destination (older dashboards say Add endpoint).
+2. Choose events from your account, then select only `charge.succeeded`.
+3. Choose Webhook endpoint as the destination type.
+4. Set the endpoint URL to `https://donations.projectsforasia.com/api/webhooks/stripe` and create the destination.
+5. On the destination's page, reveal the signing secret (whsec_...) and copy it into STRIPE_WEBHOOK_SECRET in `.env`.
+
+No nginx change is needed because the path sits under /api.
+
+### 3. Deploy
+
+1. Generate the sync token with `openssl rand -hex 32` and put it in STRIPE_SYNC_TOKEN in `.env`.
+2. Deploy the code. The container runs the new migration on start.
+3. Recreate the API container so it reads the new variables, with `docker compose -f docker-compose.prod.yml up -d api`.
+
+### 4. Backup sync
+
+1. Run the sync once by hand and read the counts it prints. This is also the first live check of the API key.
 
 ```bash
 deployment/scripts/stripe-sync.sh
 ```
 
-5. Add the cron line on the server (`crontab -e`), adjusting the path to where the repo lives.
+2. Add the cron line on the server (`crontab -e`), adjusting the path to where the repo lives. It runs daily at 2.15 server time.
 
 ```cron
-15 */6 * * * /var/www/donation-tracker/deployment/scripts/stripe-sync.sh >> /var/log/stripe-sync.log 2>&1
+15 2 * * * /var/www/donation-tracker/deployment/scripts/stripe-sync.sh >> /var/log/stripe-sync.log 2>&1
 ```
-
-6. Optional webhook. In Stripe, go to Developers, then Webhooks, then Add endpoint. Use `https://donations.projectsforasia.com/api/webhooks/stripe` and the event `charge.succeeded`. Copy its signing secret into STRIPE_WEBHOOK_SECRET and recreate the API container. No nginx change is needed because the path sits under /api.
 
 To backfill a longer period once, call the endpoint with a days parameter (at most 90).
 
 ```bash
 STRIPE_SYNC_URL="http://127.0.0.1:3001/internal/stripe/sync?days=60" deployment/scripts/stripe-sync.sh
 ```
+
+### 5. Check the webhook
+
+After the next real payment, the destination's page in Stripe shows the delivery with a 200 response. The API log shows the import a minute later.
+
+```bash
+docker logs donation-tracker-api 2>&1 | grep "Stripe charge"
+```
+
+Stripe's "Send test event" button sends a made up charge ID. The job then logs a Stripe "No such charge" error and adds nothing, which is expected.
 
 ---
 

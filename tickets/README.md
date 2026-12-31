@@ -175,7 +175,7 @@ Tickets are grouped into thin vertical slice epics. See `epics/README.md` for th
 - [TICKET-072: Import Error Recovery UI](TICKET-072-import-error-recovery-ui.md) - 📋 Planned (🟢 Low, M) - *Optional: skip if <10 failures*
 
 **POST-MVP (Future Enhancements):**
-- [TICKET-026: Stripe Webhook Integration](TICKET-026-stripe-import-webhook-integration.md) - 🔵 In Review (🟡 Medium, M) - *Scheduled sync plus optional webhook, see docs/stripe-sync.md*
+- [TICKET-026: Stripe Webhook Integration](TICKET-026-stripe-import-webhook-integration.md) - 🔵 In Review (🟡 Medium, M) - *Webhook first, daily sync as backup, see docs/stripe-sync.md*
 - [TICKET-027: Stripe Description Mapping Management](TICKET-027-stripe-description-mapping-management.md) - 📋 Planned (🟢 Low, S) - *Admin UI for mapping rules*
 
 #### Sponsorship & Children Features

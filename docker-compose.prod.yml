@@ -55,7 +55,8 @@ services:
       - FRONTEND_URL=${FRONTEND_URL}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
-      # Stripe donation sync (docs/stripe-sync.md). Leave blank to switch off.
+      # Stripe donations: webhook (main) and daily sync (backup), see docs/stripe-sync.md.
+      # A blank value switches that path off.
       - STRIPE_API_KEY=${STRIPE_API_KEY:-}
       - STRIPE_SYNC_TOKEN=${STRIPE_SYNC_TOKEN:-}
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
