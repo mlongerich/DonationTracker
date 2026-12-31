@@ -51,7 +51,6 @@ Rails.application.routes.draw do
 
     # Reports endpoints
     get "reports/donations", to: "reports#donations"
-
   end
 
   # Defines the root path route ("/")

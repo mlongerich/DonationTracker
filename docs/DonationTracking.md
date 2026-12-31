@@ -20,6 +20,11 @@
 **Last Updated:** 2027-01-01
 
 **Latest Milestones:**
+- Rails 8.1 Upgrade ✅ (2027-01-01)
+  - **Gems:** Rails 8.0.5.2 to 8.1.4.1, paper_trail 16.0.0 to 17.1.0 and bullet 8.0.8 to 8.3.1. Rails 8.0 support ended 2026-10-07
+  - **Framework Defaults:** load_defaults stays at 8.0, so the new 8.1 defaults are not active yet
+  - **Backend Pre-commit Hook:** Passes again, because Brakeman no longer reports an unsupported Rails version and four RuboCop offenses are fixed
+  - **Production Memory:** The api container uses about 205 to 215 MB when idle, close to its 220 MB limit. The upgrade did not change this
 - Test Isolation and Frontend Build Fix ✅ (2027-01-01)
   - **Backend Specs:** scripts/test-backend.sh now sets a test DATABASE_URL, and rails_helper.rb aborts unless the database name ends in _test. Before this, specs truncated the development database
   - **Cypress Cleanup:** The db:clean task now runs in api-e2e. Before this, it deleted donors, donations, children and sponsorships from the development database
@@ -29,7 +34,7 @@
 - Security Dependency Updates and Dev Login Fix ✅ (2026-12-31)
   - **Rails Gems:** Rails 8.0.2.1 to 8.0.5.2 and patched versions of rack, puma, nokogiri, jwt, omniauth, oauth2, ransack, websocket-driver and others. bundle-audit reports no vulnerabilities
   - **Frontend Packages:** Non breaking npm audit fixes, including axios 1.23.0 and react-router-dom 6.30.6. Advisories down from 80 to 47
-  - **Still Open:** The remaining frontend advisories need react-scripts replaced, cypress 16 or react-router 7. Rails 8.0 support ended 2026-10-07, so Rails 8.1 is the next upgrade
+  - **Still Open:** The remaining frontend advisories need react-scripts replaced, cypress 16 or react-router 7.
   - **Dev Login Closed in Production:** /auth/dev_login is routed only in development and test, the action refuses elsewhere, and seeds skip the admin test user in production
 - TICKET-055 - Sponsorship Lifecycle Actions ✅ (2026-06-24)
   - **Conditional Delete vs End:** Active sponsorships with no donations get a Delete button (hard-delete, 204); with donations get an End button (PUT /end, sets end_date)
@@ -367,7 +372,7 @@ A secure web application to track donations for a children's home and school org
 
 ```
 DonationTracker/
-├── donation_tracker_api/       # Rails 8.0.2 API (port 3001)
+├── donation_tracker_api/       # Rails 8.1.4 API (port 3001)
 ├── donation_tracker_frontend/  # React 19 + TypeScript (port 3000)
 ├── docs/project/              # Modular project documentation
 ├── tickets/                   # Active work items
