@@ -17,9 +17,14 @@
 
 ## 🚀 Project Status
 
-**Last Updated:** 2026-03-17
+**Last Updated:** 2026-12-31
 
 **Latest Milestones:**
+- Security Dependency Updates and Dev Login Fix ✅ (2026-12-31)
+  - **Rails Gems:** Rails 8.0.2.1 to 8.0.5.2 and patched versions of rack, puma, nokogiri, jwt, omniauth, oauth2, ransack, websocket-driver and others. bundle-audit reports no vulnerabilities
+  - **Frontend Packages:** Non breaking npm audit fixes, including axios 1.23.0 and react-router-dom 6.30.6. Advisories down from 80 to 47
+  - **Still Open:** The remaining frontend advisories need react-scripts replaced, cypress 16 or react-router 7. Rails 8.0 support ended 2026-10-07, so Rails 8.1 is the next upgrade
+  - **Dev Login Closed in Production:** /auth/dev_login is routed only in development and test, the action refuses elsewhere, and seeds skip the admin test user in production
 - TICKET-123 - Projects Extended E2E Tests ✅ (2026-03-17)
   - **System Project E2E Tests:** 3 new tests validating "General Donation" has no action buttons, non-system projects show buttons, and archive filter doesn't hide system projects
   - **Strengthened Archive Filter Test:** Creates a real archived project via API to prove the toggle works before verifying General Donation remains visible in all states

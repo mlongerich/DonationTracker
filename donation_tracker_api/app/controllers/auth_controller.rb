@@ -46,6 +46,9 @@ class AuthController < ApplicationController
   end
 
   def dev_login
+    # Defense in depth: refuse outside development and test even if a route exists
+    head :not_found and return unless Rails.env.development? || Rails.env.test?
+
     # Find seeded admin user
     user = User.find_by!(provider: "google_oauth2", uid: "admin_test_uid")
 
