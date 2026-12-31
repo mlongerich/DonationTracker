@@ -32,7 +32,8 @@ const SponsorshipsPage: React.FC = () => {
   const [endDialogOpen, setEndDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [targetSponsorship, setTargetSponsorship] = useState<Sponsorship | null>(null);
+  const [targetSponsorship, setTargetSponsorship] =
+    useState<Sponsorship | null>(null);
 
   const {
     sponsorships,
@@ -107,7 +108,10 @@ const SponsorshipsPage: React.FC = () => {
     setEditDialogOpen(true);
   };
 
-  const handleEditConfirm = async (data: { monthly_amount?: number; start_date?: string }) => {
+  const handleEditConfirm = async (data: {
+    monthly_amount?: number;
+    start_date?: string;
+  }) => {
     if (!targetSponsorship) return;
     const result = await updateSponsorship(targetSponsorship.id, data);
     if (result.success) {

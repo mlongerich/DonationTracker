@@ -25,6 +25,7 @@
   - **Cypress Cleanup:** The db:clean task now runs in api-e2e. Before this, it deleted donors, donations, children and sponsorships from the development database
   - **Production Build:** Added the required donations_count field to the ChildList test mocks, because the type errors made npm run build fail
   - **Date Dependent Tests:** The report tests use a frozen date, so they no longer fail when the year changes
+  - **Frontend Pre-commit Hook:** scripts/pre-commit-frontend.sh now blocks a commit when ESLint, Prettier, TypeScript or Jest fails. Before this, piped output hid failures and Prettier found no files
 - Security Dependency Updates and Dev Login Fix ✅ (2026-12-31)
   - **Rails Gems:** Rails 8.0.2.1 to 8.0.5.2 and patched versions of rack, puma, nokogiri, jwt, omniauth, oauth2, ransack, websocket-driver and others. bundle-audit reports no vulnerabilities
   - **Frontend Packages:** Non breaking npm audit fixes, including axios 1.23.0 and react-router-dom 6.30.6. Advisories down from 80 to 47

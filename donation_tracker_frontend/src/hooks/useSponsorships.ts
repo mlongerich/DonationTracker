@@ -16,10 +16,20 @@ export interface UseSponsorshipsReturn {
   error: string | null;
   paginationMeta: PaginationMeta | null;
   fetchSponsorships: (options?: UseSponsorshipsOptions) => Promise<void>;
-  deleteSponsorship: (id: number) => Promise<{ success: boolean; error?: string }>;
-  endSponsorship: (id: number, endDate?: string) => Promise<{ success: boolean; error?: string }>;
-  reactivateSponsorship: (id: number) => Promise<{ success: boolean; error?: string }>;
-  updateSponsorship: (id: number, data: { monthly_amount?: number; start_date?: string }) => Promise<{ success: boolean; error?: string }>;
+  deleteSponsorship: (
+    id: number
+  ) => Promise<{ success: boolean; error?: string }>;
+  endSponsorship: (
+    id: number,
+    endDate?: string
+  ) => Promise<{ success: boolean; error?: string }>;
+  reactivateSponsorship: (
+    id: number
+  ) => Promise<{ success: boolean; error?: string }>;
+  updateSponsorship: (
+    id: number,
+    data: { monthly_amount?: number; start_date?: string }
+  ) => Promise<{ success: boolean; error?: string }>;
 }
 
 export const useSponsorships = (): UseSponsorshipsReturn => {
@@ -109,7 +119,10 @@ export const useSponsorships = (): UseSponsorshipsReturn => {
   }, []);
 
   const updateSponsorship = useCallback(
-    async (id: number, data: { monthly_amount?: number; start_date?: string }) => {
+    async (
+      id: number,
+      data: { monthly_amount?: number; start_date?: string }
+    ) => {
       try {
         await apiClient.put(`/api/sponsorships/${id}`, { sponsorship: data });
         return { success: true };

@@ -10,7 +10,10 @@ interface EditSponsorshipDialogProps {
   open: boolean;
   sponsorship: Sponsorship | null;
   onClose: () => void;
-  onConfirm: (data: { monthly_amount?: number; start_date?: string }) => Promise<void>;
+  onConfirm: (data: {
+    monthly_amount?: number;
+    start_date?: string;
+  }) => Promise<void>;
 }
 
 const EditSponsorshipDialog: React.FC<EditSponsorshipDialogProps> = ({

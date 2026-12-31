@@ -1,6 +1,7 @@
 #!/bin/bash
 # Pre-commit frontend validation (optimized for speed)
-set -e
+# pipefail: a failing check must fail the script even when its output is piped
+set -eo pipefail
 
 echo "🚀 Running frontend quality checks on donation_tracker_frontend..."
 
@@ -13,31 +14,34 @@ if [[ ! -d "donation_tracker_frontend" ]]; then
     exit 1
 fi
 
+# Run from the frontend directory so tools find src/ and their config files
+cd donation_tracker_frontend
+
 # Use local npm if available (faster), fallback to docker-compose
-if command -v npm &> /dev/null && [[ -f "donation_tracker_frontend/package.json" ]]; then
-    RUNNER="npm --prefix donation_tracker_frontend run"
-    NPXRUNNER="npx --prefix donation_tracker_frontend"
+if command -v npm &> /dev/null && [[ -f "package.json" ]]; then
+    RUNNER="npm run"
+    NPXRUNNER="npx"
 else
     RUNNER="docker-compose run --rm --no-deps frontend npm run"
     NPXRUNNER="docker-compose run --rm --no-deps frontend npx"
 fi
 
 echo "🔍 Running ESLint on frontend files..."
-if ! $RUNNER lint 2>&1 | head -50; then
+if ! $RUNNER lint; then
     echo "❌ ESLint found linting violations that must be fixed before committing"
     echo "💡 Fix automatically with: cd donation_tracker_frontend && npm run lint:fix"
     exit 1
 fi
 
 echo "🎨 Running Prettier formatting checks..."
-if ! $NPXRUNNER prettier --check "src/**/*.{ts,tsx}" 2>&1 | head -50; then
+if ! $NPXRUNNER prettier --check "src/**/*.{ts,tsx}"; then
     echo "❌ Prettier found formatting issues that must be fixed before committing"
     echo "💡 Fix automatically with: cd donation_tracker_frontend && npm run format"
     exit 1
 fi
 
 echo "📝 Running TypeScript type checking..."
-if ! $NPXRUNNER tsc --noEmit 2>&1 | head -50; then
+if ! $NPXRUNNER tsc --noEmit; then
     echo "❌ TypeScript found type errors that must be fixed before committing"
     exit 1
 fi

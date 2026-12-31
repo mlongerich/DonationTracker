@@ -78,8 +78,12 @@ describe('SponsorshipList', () => {
     );
 
     expect(screen.getByRole('button', { name: /end/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /reactivate/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /delete/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /reactivate/i })
+    ).not.toBeInTheDocument();
   });
 
   it('shows Delete button for active sponsorship with no donations', () => {
@@ -91,21 +95,28 @@ describe('SponsorshipList', () => {
     );
 
     expect(screen.getByRole('button', { name: /delete/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /end/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /reactivate/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /end/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /reactivate/i })
+    ).not.toBeInTheDocument();
   });
 
   it('shows Reactivate button for ended sponsorship', () => {
     render(
-      <SponsorshipList
-        sponsorships={[endedSponsorship]}
-        {...defaultProps}
-      />
+      <SponsorshipList sponsorships={[endedSponsorship]} {...defaultProps} />
     );
 
-    expect(screen.getByRole('button', { name: /reactivate/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /end/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /reactivate/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /end/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /delete/i })
+    ).not.toBeInTheDocument();
   });
 
   it('shows Edit button for all sponsorships', () => {
@@ -131,7 +142,9 @@ describe('SponsorshipList', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /end/i }));
-    expect(defaultProps.onEnd).toHaveBeenCalledWith(activeSponsorshipWithDonations.id);
+    expect(defaultProps.onEnd).toHaveBeenCalledWith(
+      activeSponsorshipWithDonations.id
+    );
   });
 
   it('calls onDelete when Delete button is clicked', async () => {
@@ -145,17 +158,16 @@ describe('SponsorshipList', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /delete/i }));
-    expect(defaultProps.onDelete).toHaveBeenCalledWith(activeSponsorshipNoDonations.id);
+    expect(defaultProps.onDelete).toHaveBeenCalledWith(
+      activeSponsorshipNoDonations.id
+    );
   });
 
   it('calls onReactivate when Reactivate button is clicked', async () => {
     const user = userEvent.setup();
 
     render(
-      <SponsorshipList
-        sponsorships={[endedSponsorship]}
-        {...defaultProps}
-      />
+      <SponsorshipList sponsorships={[endedSponsorship]} {...defaultProps} />
     );
 
     await user.click(screen.getByRole('button', { name: /reactivate/i }));
@@ -173,6 +185,8 @@ describe('SponsorshipList', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /edit/i }));
-    expect(defaultProps.onEdit).toHaveBeenCalledWith(activeSponsorshipWithDonations);
+    expect(defaultProps.onEdit).toHaveBeenCalledWith(
+      activeSponsorshipWithDonations
+    );
   });
 });
