@@ -105,4 +105,16 @@ RSpec.describe 'Api::Admin', type: :request do
       expect(response).to have_http_status(:success)
     end
   end
+
+  describe 'GET /api/admin/stripe_pending_charges' do
+    it 'lists charges left for manual entry, newest first' do
+      StripePendingCharge.create!(stripe_charge_id: 'ch_old', amount: 1000, charge_date: Date.new(2026, 12, 1), reason: 'New donor')
+      StripePendingCharge.create!(stripe_charge_id: 'ch_new', amount: 2000, charge_date: Date.new(2026, 12, 20), reason: 'New donor')
+
+      get '/api/admin/stripe_pending_charges'
+
+      expect(response.parsed_body['stripe_pending_charges'].map { |charge| charge['stripe_charge_id'] })
+        .to eq(%w[ch_new ch_old])
+    end
+  end
 end

@@ -1,0 +1,66 @@
+# frozen_string_literal: true
+
+# Adds recent Stripe charges to the tracker. Runs on a schedule (daily or more often).
+#
+# Each run:
+# 1. Lists every Stripe charge created in the lookback window (default 7 days)
+#    and hands each to StripeChargeImporter.
+# 2. Retries every StripePendingCharge outside that window, so a charge left
+#    for manual entry is picked up once the donor or child exists, or once the
+#    donation has been entered by hand.
+#
+# Already imported charges are skipped, so overlapping windows are safe.
+# An error on one charge is recorded and the run carries on.
+#
+# @example Run a sync
+#   StripeDonationSyncService.new.sync
+#   # => { checked: 12, imported: 3, linked: 1, already_imported: 7,
+#   #      pending: 1, ignored: 0, errors: [] }
+#
+# @see StripeChargeImporter for the per-charge rules
+# @see Internal::StripeSyncController for the endpoint cron calls
+class StripeDonationSyncService
+  DEFAULT_LOOKBACK_DAYS = 7
+  COUNTED_STATUSES = %i[imported linked already_imported pending ignored].freeze
+
+  def initialize(gateway: StripeGateway.new, lookback_days: DEFAULT_LOOKBACK_DAYS)
+    @gateway = gateway
+    @since = lookback_days.to_i.days.ago
+    @counts = COUNTED_STATUSES.index_with(0)
+    @errors = []
+    @seen = Set.new
+  end
+
+  def sync
+    gateway.each_charge_since(since) { |charge| process(charge) }
+    retry_pending_charges
+
+    { checked: seen.size, **counts, errors: errors }
+  end
+
+  private
+
+  attr_reader :gateway, :since, :counts, :errors, :seen
+
+  def retry_pending_charges
+    StripePendingCharge.where.not(stripe_charge_id: seen.to_a).pluck(:stripe_charge_id).each do |charge_id|
+      process(gateway.charge(charge_id))
+    rescue Stripe::StripeError => error
+      record_error(charge_id, error)
+    end
+  end
+
+  def process(charge)
+    seen << charge[:id]
+    result = StripeChargeImporter.new(charge, gateway: gateway).import
+    counts[result.status] += 1
+  rescue StandardError => error
+    record_error(charge[:id], error)
+  end
+
+  def record_error(charge_id, error)
+    seen << charge_id
+    errors << { charge_id: charge_id, message: error.message }
+    Rails.logger.error("Stripe sync failed for #{charge_id}: #{error.class}: #{error.message}")
+  end
+end

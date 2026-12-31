@@ -1,0 +1,315 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+require Rails.root.join("spec/support/fake_stripe_gateway")
+
+RSpec.describe StripeChargeImporter do
+  let(:gateway) { FakeStripeGateway.new }
+  let!(:general) { create(:project, title: "General Donation", system: true) }
+  let!(:donor) { create(:donor, email: "donor@example.com") }
+  let(:created) { Time.utc(2026, 12, 4, 20, 3) }
+
+  def import(charge)
+    described_class.new(charge, gateway: gateway).import
+  end
+
+  def sponsorship_invoice(id:, child_name:, amount: 10_000, subscription: "sub_1", price: "price_#{child_name}")
+    gateway.prices[price] = { id: price, nickname: "Monthly Sponsorship Donation for #{child_name}", metadata: {} }
+    stripe_invoice(id: id, subscription: subscription,
+                   lines: [ stripe_line(amount: amount, price: price, subscription: subscription) ])
+  end
+
+  describe "charges that are not stored" do
+    it "ignores a failed charge" do
+      result = import(stripe_charge(id: "ch_failed", status: "failed", paid: false))
+
+      expect(result.status).to eq(:ignored)
+    end
+
+    it "does not create a donation for a failed charge" do
+      expect { import(stripe_charge(id: "ch_failed", status: "failed", paid: false)) }
+        .not_to change(Donation, :count)
+    end
+
+    it "ignores a fully refunded charge" do
+      expect(import(stripe_charge(id: "ch_refunded", refunded: true)).status).to eq(:ignored)
+    end
+  end
+
+  describe "one-off charge from an existing donor" do
+    let(:charge) { stripe_charge(id: "ch_oneoff", amount: 5_000, created: created, description: "Thank you") }
+
+    it "adds the donation to General Donation" do
+      import(charge)
+
+      expect(Donation.last.project).to eq(general)
+    end
+
+    it "keeps the Stripe charge ID" do
+      import(charge)
+
+      expect(Donation.last.stripe_charge_id).to eq("ch_oneoff")
+    end
+
+    it "uses the charge's UTC date and amount" do
+      import(charge)
+
+      expect(Donation.last.slice(:date, :amount, :payment_method, :status))
+        .to eq("date" => Date.new(2026, 12, 4), "amount" => 5_000, "payment_method" => "stripe", "status" => "succeeded")
+    end
+
+    it "matches the donor by email regardless of case" do
+      import(charge.merge(billing_details: { email: "DONOR@example.com" }))
+
+      expect(Donation.last.donor).to eq(donor)
+    end
+
+    it "matches the donor by Stripe customer ID from an earlier donation" do
+      other = create(:donor, email: "old@example.com")
+      create(:donation, :stripe, donor: other, stripe_customer_id: "cus_known", date: 1.year.ago)
+      import(charge.merge(customer: "cus_known", billing_details: { email: "new-address@example.com" }))
+
+      expect(Donation.last.donor).to eq(other)
+    end
+
+    it "follows a merged donor to the donor it was merged into" do
+      survivor = create(:donor, email: "survivor@example.com")
+      donor.update!(merged_into_id: survivor.id)
+      import(charge)
+
+      expect(Donation.last.donor).to eq(survivor)
+    end
+
+    it "falls back to the Stripe customer's email" do
+      gateway.customers["cus_1"] = { id: "cus_1", email: "donor@example.com" }
+      import(charge.merge(billing_details: { email: nil }))
+
+      expect(Donation.last.donor).to eq(donor)
+    end
+  end
+
+  describe "sponsorship charge" do
+    let!(:child) { create(:child, name: "Buntita") }
+    let(:charge) { stripe_charge(id: "ch_sponsor", created: created) }
+
+    before { gateway.add_charge(charge, invoice: sponsorship_invoice(id: "in_1", child_name: "Buntita")) }
+
+    it "adds the donation to the child's sponsorship" do
+      import(charge)
+
+      expect(Donation.last.sponsorship.child).to eq(child)
+    end
+
+    it "uses the app's own sponsorship flow, which creates the sponsorship project" do
+      import(charge)
+
+      expect(Donation.last.project.title).to eq("Sponsor Buntita")
+    end
+
+    it "keeps the subscription and invoice IDs" do
+      import(charge)
+
+      expect(Donation.last.slice(:stripe_subscription_id, :stripe_invoice_id))
+        .to eq("stripe_subscription_id" => "sub_1", "stripe_invoice_id" => "in_1")
+    end
+
+    it "records what was charged when a single line's list price differs" do
+      import(charge.merge(amount: 9_000))
+
+      expect(Donation.last.amount).to eq(9_000)
+    end
+
+    it "matches the child by metadata child_id before the plan name" do
+      other = create(:child, name: "Paopaowalee")
+      gateway.invoices["ch_sponsor"][:lines].first[:metadata] = { "child_id" => other.id.to_s }
+      import(charge)
+
+      expect(Donation.last.sponsorship.child).to eq(other)
+    end
+
+    it "reads the plan name from the line description when the price has no nickname" do
+      gateway.prices["price_Buntita"][:nickname] = nil
+      gateway.invoices["ch_sponsor"][:lines].first[:description] =
+        "1 × Monthly Sponsorship Donation for Buntita (at $100.00 / month)"
+      import(charge)
+
+      expect(Donation.last.sponsorship.child).to eq(child)
+    end
+  end
+
+  describe "donor with one subscription per child" do
+    let!(:buntita) { create(:child, name: "Buntita") }
+    let!(:paopaowalee) { create(:child, name: "Paopaowalee") }
+    let(:first_charge) { stripe_charge(id: "ch_a", created: created) }
+    let(:second_charge) { stripe_charge(id: "ch_b", created: created + 3.minutes) }
+
+    before do
+      gateway.add_charge(first_charge, invoice: sponsorship_invoice(id: "in_a", child_name: "Paopaowalee", subscription: "sub_a"))
+      gateway.add_charge(second_charge, invoice: sponsorship_invoice(id: "in_b", child_name: "Buntita", subscription: "sub_b"))
+    end
+
+    it "counts each charge once, for the child its invoice paid" do
+      import(first_charge)
+      import(second_charge)
+
+      expect(Donation.order(:id).map { |donation| [ donation.stripe_charge_id, donation.sponsorship.child.name ] })
+        .to eq([ %w[ch_a Paopaowalee], %w[ch_b Buntita] ])
+    end
+  end
+
+  describe "invoice with several lines" do
+    let!(:wan) { create(:child, name: "Wan") }
+    let!(:orawan) { create(:child, name: "Orawan") }
+    let(:charge) { stripe_charge(id: "ch_multi", amount: 20_000, created: created) }
+
+    before do
+      gateway.prices["price_wan"] = { nickname: "Monthly Sponsorship Donation for Wan", metadata: {} }
+      gateway.prices["price_orawan"] = { nickname: "Monthly Sponsorship Donation for Orawan", metadata: {} }
+    end
+
+    def add_invoice(second_amount)
+      gateway.add_charge(charge, invoice: stripe_invoice(id: "in_multi", lines: [
+        stripe_line(amount: 10_000, price: "price_wan"),
+        stripe_line(amount: second_amount, price: "price_orawan")
+      ]))
+    end
+
+    it "adds one donation per line when the lines add up to the charge" do
+      add_invoice(10_000)
+
+      expect { import(charge) }.to change(Donation, :count).by(2)
+    end
+
+    it "leaves the charge for manual entry when the lines don't add up" do
+      add_invoice(15_000)
+
+      expect(import(charge).reason).to eq("Invoice lines add up to $250.00 but the charge was $200.00")
+    end
+  end
+
+  describe "General Monthly Donation plan" do
+    let(:charge) { stripe_charge(id: "ch_general", created: created) }
+
+    it "adds the donation to General Donation" do
+      gateway.prices["price_general"] = { nickname: "$100 - General Monthly Donation", metadata: {} }
+      gateway.add_charge(charge, invoice: stripe_invoice(id: "in_g", lines: [ stripe_line(price: "price_general") ]))
+      import(charge)
+
+      expect(Donation.last.project).to eq(general)
+    end
+  end
+
+  describe "charges left for manual entry" do
+    let(:charge) { stripe_charge(id: "ch_pending", amount: 100_000, created: created, email: "new@example.com") }
+
+    it "leaves a charge from a new donor for manual entry" do
+      expect(import(charge).status).to eq(:pending)
+    end
+
+    it "does not create the new donor" do
+      expect { import(charge) }.not_to change(Donor, :count)
+    end
+
+    it "records what the admin needs to enter it" do
+      import(charge)
+
+      expect(StripePendingCharge.last.slice(:stripe_charge_id, :donor_email, :amount, :charge_date))
+        .to eq("stripe_charge_id" => "ch_pending", "donor_email" => "new@example.com",
+               "amount" => 100_000, "charge_date" => Date.new(2026, 12, 4))
+    end
+
+    it "keeps one pending row when the same charge is seen again" do
+      import(charge)
+
+      expect { import(charge) }.not_to change(StripePendingCharge, :count)
+    end
+
+    it "leaves a sponsorship for a child who isn't in the tracker" do
+      gateway.add_charge(charge.merge(billing_details: { email: "donor@example.com" }),
+                         invoice: sponsorship_invoice(id: "in_new_child", child_name: "Somchai"))
+
+      expect(import(gateway.charge("ch_pending")).reason).to start_with("Somchai isn't a child in the tracker yet")
+    end
+
+    it "does not create the child" do
+      gateway.add_charge(charge.merge(billing_details: { email: "donor@example.com" }),
+                         invoice: sponsorship_invoice(id: "in_new_child", child_name: "Somchai"))
+
+      expect { import(gateway.charge("ch_pending")) }.not_to change(Child, :count)
+    end
+
+    it "leaves a plan it doesn't recognize" do
+      gateway.prices["price_odd"] = { nickname: "Christmas Hampers", metadata: {} }
+      gateway.add_charge(charge.merge(billing_details: { email: "donor@example.com" }),
+                         invoice: stripe_invoice(id: "in_odd", lines: [ stripe_line(price: "price_odd") ]))
+
+      expect(import(gateway.charge("ch_pending")).reason).to eq("Plan \"Christmas Hampers\" isn't one the sync recognizes")
+    end
+
+    it "leaves a charge in another currency" do
+      expect(import(charge.merge(currency: "thb", billing_details: { email: "donor@example.com" })).reason)
+        .to eq("Charged in THB, not USD")
+    end
+
+    it "removes the pending row once the donor exists" do
+      import(charge)
+      create(:donor, email: "new@example.com")
+      import(charge)
+
+      expect(StripePendingCharge.count).to eq(0)
+    end
+  end
+
+  describe "repeat runs" do
+    let(:charge) { stripe_charge(id: "ch_repeat", created: created) }
+
+    it "does not add a charge twice" do
+      import(charge)
+
+      expect { import(charge) }.not_to change(Donation, :count)
+    end
+
+    it "reports the second run as already imported" do
+      import(charge)
+
+      expect(import(charge).status).to eq(:already_imported)
+    end
+  end
+
+  describe "donation already entered by hand" do
+    let(:charge) { stripe_charge(id: "ch_manual", amount: 5_000, created: created) }
+    let!(:manual) do
+      create(:donation, :stripe, donor: donor, project: general, amount: 5_000, date: Date.new(2026, 12, 5))
+    end
+
+    it "copies the Stripe IDs onto it instead of adding a duplicate" do
+      expect { import(charge) }.not_to change(Donation, :count)
+    end
+
+    it "stores the charge ID on the hand-entered donation" do
+      import(charge)
+
+      expect(manual.reload.stripe_charge_id).to eq("ch_manual")
+    end
+
+    it "reports the charge as linked" do
+      expect(import(charge).status).to eq(:linked)
+    end
+
+    it "adds a new donation when the hand-entered one is more than 2 days away" do
+      manual.update!(date: Date.new(2026, 12, 1))
+
+      expect { import(charge) }.to change(Donation, :count).by(1)
+    end
+
+    it "matches a hand-entered sponsorship donation by child" do
+      child = create(:child, name: "Buntita")
+      sponsored = create(:donation, :stripe, donor: donor, child_id: child.id, amount: 10_000, date: Date.new(2026, 12, 4))
+      sponsor_charge = stripe_charge(id: "ch_manual_sponsor", created: created)
+      gateway.add_charge(sponsor_charge, invoice: sponsorship_invoice(id: "in_m", child_name: "Buntita"))
+      import(sponsor_charge)
+
+      expect(sponsored.reload.stripe_charge_id).to eq("ch_manual_sponsor")
+    end
+  end
+end
