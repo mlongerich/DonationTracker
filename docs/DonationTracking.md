@@ -17,9 +17,17 @@
 
 ## 🚀 Project Status
 
-**Last Updated:** 2026-03-17
+**Last Updated:** 2026-12-31
 
 **Latest Milestones:**
+- TICKET-026 - Stripe Donation Sync 🔵 (2026-12-31) **[In Review]**
+  - **Scheduled Sync:** Server cron calls `POST /internal/stripe/sync` every 6 hours, which adds Stripe charges from the last 7 days
+  - **Optional Webhook:** `POST /api/webhooks/stripe` handles `charge.succeeded` within minutes, signature checked
+  - **Same Rules as Manual Entry:** Successful charges only, existing donors and children only, single payments to General Donation, one donation per child per charge from the invoice lines
+  - **No Duplicates:** Skips charges already imported and links donations entered by hand (Stripe IDs copied on)
+  - **Manual Entry List:** Charges the sync cannot settle are stored as StripePendingCharge with a reason and retried every run
+  - **Keys:** STRIPE_API_KEY (restricted, read only), STRIPE_SYNC_TOKEN, STRIPE_WEBHOOK_SECRET (optional)
+  - See docs/stripe-sync.md for the design and deployment steps
 - TICKET-123 - Projects Extended E2E Tests ✅ (2026-03-17)
   - **System Project E2E Tests:** 3 new tests validating "General Donation" has no action buttons, non-system projects show buttons, and archive filter doesn't hide system projects
   - **Strengthened Archive Filter Test:** Creates a real archived project via API to prove the toggle works before verifying General Donation remains visible in all states

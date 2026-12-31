@@ -55,6 +55,10 @@ services:
       - FRONTEND_URL=${FRONTEND_URL}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+      # Stripe donation sync (docs/stripe-sync.md). Leave blank to switch off.
+      - STRIPE_API_KEY=${STRIPE_API_KEY:-}
+      - STRIPE_SYNC_TOKEN=${STRIPE_SYNC_TOKEN:-}
+      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
       # Performance tuning for 512MB instance
       - WEB_CONCURRENCY=0          # Single mode (no worker processes)
       - RAILS_MAX_THREADS=2        # Reduced threads
