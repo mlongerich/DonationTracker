@@ -44,6 +44,8 @@
   - **Rollback:** Instant frontend rollback (`./scripts/rollback.sh frontend`), Docker tag rollback for backend
   - **Key Scripts:** deploy.sh, deploy-backend.sh, deploy-frontend.sh, health-check.sh, rollback.sh (1,370 lines total)
   - **Documentation:** deployment/AUTOMATED-DEPLOYMENT.md, deployment/MIGRATION-TO-SYMLINK.md
+  - **Fixes (2026-12-31):** deploy.sh now detects changes instead of deploying nothing and reporting success. Backups and restores use the `postgres` service, and the backend deploy waits for a healthy API
+  - **Tests:** `scripts/test-deploy-scripts.sh` covers deploy.sh, deploy-backend.sh and rollback.sh with a fake docker command
   - **Blocked Until:** Next feature deployment to validate end-to-end workflow
   - See tickets/TICKET-138-automated-deployment-script.md for implementation details
 - TICKET-137 - Production Infrastructure & Deployment ✅ (2026-02-17)

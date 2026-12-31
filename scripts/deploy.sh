@@ -82,11 +82,13 @@ get_last_deployment_tag() {
   echo "$last_tag"
 }
 
+# The detect functions print only "true" or "false" on stdout, because main
+# captures it. Messages for the user go to stderr.
 detect_backend_changes() {
-  log_step "Detecting backend changes"
+  log_step "Detecting backend changes" >&2
 
   if [ "$FORCE_BACKEND" = true ] || [ "$FORCE_ALL" = true ]; then
-    log_info "Backend deployment FORCED"
+    log_info "Backend deployment FORCED" >&2
     echo "true"
     return
   fi
@@ -97,29 +99,29 @@ detect_backend_changes() {
 
   if [ -n "$last_deployment" ]; then
     compare_ref="$last_deployment"
-    log_info "Comparing against last deployment: $last_deployment"
+    log_info "Comparing against last deployment: $last_deployment" >&2
   else
-    log_info "No deployment tags found, comparing against previous commit"
+    log_info "No deployment tags found, comparing against previous commit" >&2
   fi
 
   # Check if backend files changed since last deployment
   local backend_changes=$(git diff --name-only "$compare_ref" HEAD 2>/dev/null | grep -E '^donation_tracker_api/|^docker-compose.prod.yml|Dockerfile' || true)
 
   if [ -n "$backend_changes" ]; then
-    log_info "Backend changes detected:"
-    echo "$backend_changes" | sed 's/^/  - /'
+    log_info "Backend changes detected:" >&2
+    echo "$backend_changes" | sed 's/^/  - /' >&2
     echo "true"
   else
-    log_info "No backend changes detected"
+    log_info "No backend changes detected" >&2
     echo "false"
   fi
 }
 
 detect_frontend_changes() {
-  log_step "Detecting frontend changes"
+  log_step "Detecting frontend changes" >&2
 
   if [ "$FORCE_FRONTEND" = true ] || [ "$FORCE_ALL" = true ]; then
-    log_info "Frontend deployment FORCED"
+    log_info "Frontend deployment FORCED" >&2
     echo "true"
     return
   fi
@@ -130,20 +132,20 @@ detect_frontend_changes() {
 
   if [ -n "$last_deployment" ]; then
     compare_ref="$last_deployment"
-    log_info "Comparing against last deployment: $last_deployment"
+    log_info "Comparing against last deployment: $last_deployment" >&2
   else
-    log_info "No deployment tags found, comparing against previous commit"
+    log_info "No deployment tags found, comparing against previous commit" >&2
   fi
 
   # Check if frontend source files changed since last deployment
   local frontend_changes=$(git diff --name-only "$compare_ref" HEAD 2>/dev/null | grep -E '^donation_tracker_frontend/(src|public)/' || true)
 
   if [ -n "$frontend_changes" ]; then
-    log_info "Frontend changes detected:"
-    echo "$frontend_changes" | sed 's/^/  - /'
+    log_info "Frontend changes detected:" >&2
+    echo "$frontend_changes" | sed 's/^/  - /' >&2
     echo "true"
   else
-    log_info "No frontend changes detected"
+    log_info "No frontend changes detected" >&2
     echo "false"
   fi
 }
