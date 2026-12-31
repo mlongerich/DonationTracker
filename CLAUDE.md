@@ -905,6 +905,10 @@ bash scripts/deploy.sh --dry-run           # Preview deployment
 bash scripts/deploy.sh                     # Deploy (prompts for confirmation)
 bash scripts/deploy.sh --force-backend     # Force backend deployment
 bash scripts/deploy.sh --force-frontend    # Force frontend deployment
+BACKUP_DIR=~/backups bash scripts/deploy.sh  # Deploy as a user who cannot write to /var/backups
+
+# Test the deploy and rollback scripts (uses a fake docker command)
+bash scripts/test-deploy-scripts.sh
 
 # Health checks
 bash scripts/health-check.sh full          # Full system check
@@ -1007,6 +1011,6 @@ bash scripts/rollback.sh frontend          # Rollback frontend
 ---
 
 *This document is updated as practices evolve*
-*Last updated: 2026-02-18*
+*Last updated: 2026-12-31*
 *Current: 933 lines (34.5% reduction from 1,425 lines)*
 *Target: 900-1000 lines for optimal Claude Code performance (self-contained essentials with mature pattern library)*

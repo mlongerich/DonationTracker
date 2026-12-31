@@ -196,13 +196,15 @@ Proceed with deployment? (y/N)
 1. **Prerequisites**: Check Docker, disk space
 2. **Backup**: Database backup to `/var/backups/donation-tracker/`
 3. **Build**: Docker image (tagged with git hash)
-4. **Deploy**: Stop → Start API container
+4. **Deploy**: Stop → Start API container, then wait up to 3 minutes for it to be healthy
 5. **Migrations**: Run `rails db:migrate` if new migrations detected
 6. **Health Check**: Verify API endpoint responds
 7. **Cleanup**: Remove dangling Docker images
 
 **Backups**:
 - Location: `/var/backups/donation-tracker/db_backup_YYYYMMDD_HHMMSS.sql`
+- Set `BACKUP_DIR` to use another folder. The `deploy` user needs this because it cannot write to `/var/backups`
+- Restoring a backup replaces the existing tables, so changes made after the backup are lost
 - Retention: Last 5 backups kept automatically
 
 ### Frontend Script: `deploy-frontend.sh`
@@ -405,7 +407,7 @@ Rollback if:
 
 # 2. If migrations were run, restore database
 BACKUP_FILE=$(ls -t /var/backups/donation-tracker/db_backup_*.sql | head -1)
-docker compose -f docker-compose.prod.yml exec -T db psql -U donation_tracker donation_tracker_production < "$BACKUP_FILE"
+docker compose -f docker-compose.prod.yml exec -T postgres psql -v ON_ERROR_STOP=1 --single-transaction -U donation_tracker donation_tracker_production < "$BACKUP_FILE"
 
 # 3. Verify health
 ./scripts/health-check.sh api
@@ -499,7 +501,7 @@ docker compose -f docker-compose.prod.yml logs api --tail 50
 docker compose -f docker-compose.prod.yml ps
 
 # Check database connection
-docker compose -f docker-compose.prod.yml exec db pg_isready -U donation_tracker
+docker compose -f docker-compose.prod.yml exec postgres pg_isready -U donation_tracker
 ```
 
 **Solution**: Check for errors in logs, verify database is running
