@@ -40,6 +40,9 @@ const DonationList: React.FC<DonationListProps> = ({ donations }) => {
                         size="small"
                       />
                     )}
+                    {donation.status === 'refunded' && (
+                      <Chip label="Refunded" size="small" color="warning" />
+                    )}
                   </Stack>
                   <Typography variant="body2" color="text.secondary">
                     {donation.date} -{' '}
