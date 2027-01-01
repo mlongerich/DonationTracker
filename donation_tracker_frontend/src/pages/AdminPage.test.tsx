@@ -21,6 +21,16 @@ const renderWithProviders = (component: React.ReactElement) => {
   );
 };
 
+const stripeReview = (overrides = {}) => ({
+  flags: [],
+  pendingCharges: [],
+  count: 0,
+  error: null,
+  fetchStripeReview: jest.fn(),
+  clearFlag: jest.fn(),
+  ...overrides,
+});
+
 describe('AdminPage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -35,6 +45,8 @@ describe('AdminPage', () => {
         },
       },
     });
+
+    (hooks.useStripeReview as jest.Mock).mockReturnValue(stripeReview());
 
     // Mock useProjects hook for ProjectsSection
     (hooks.useProjects as jest.Mock).mockReturnValue({
@@ -56,6 +68,25 @@ describe('AdminPage', () => {
     expect(
       screen.getByRole('tab', { name: /pending review/i })
     ).toBeInTheDocument();
+  });
+
+  it('shows how many Stripe items need a check on the Pending Review tab', () => {
+    (hooks.useStripeReview as jest.Mock).mockReturnValue(
+      stripeReview({ count: 3 })
+    );
+    renderWithProviders(<AdminPage />);
+    expect(
+      screen.getByRole('tab', { name: /pending review/i })
+    ).toHaveTextContent('3');
+  });
+
+  it('loads the Stripe items when the page opens', () => {
+    const fetchStripeReview = jest.fn();
+    (hooks.useStripeReview as jest.Mock).mockReturnValue(
+      stripeReview({ fetchStripeReview })
+    );
+    renderWithProviders(<AdminPage />);
+    expect(fetchStripeReview).toHaveBeenCalledTimes(1);
   });
 
   it('renders CSV tab', () => {

@@ -1,8 +1,18 @@
-import React, { useState } from 'react';
-import { Box, Container, Typography, Tabs, Tab, Button } from '@mui/material';
+import React, { useEffect, useState } from 'react';
+import {
+  Box,
+  Button,
+  Chip,
+  Container,
+  Tab,
+  Tabs,
+  Typography,
+} from '@mui/material';
 import Download from '@mui/icons-material/Download';
 import PendingReviewSection from '../components/PendingReviewSection';
 import ProjectsSection from '../components/ProjectsSection';
+import StripeReviewList from '../components/StripeReviewList';
+import { useStripeReview } from '../hooks';
 import apiClient from '../api/client';
 
 interface ImportResult {
@@ -19,6 +29,13 @@ const AdminPage: React.FC = () => {
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
+
+  const { flags, pendingCharges, count, error, fetchStripeReview, clearFlag } =
+    useStripeReview();
+
+  useEffect(() => {
+    fetchStripeReview();
+  }, [fetchStripeReview]);
 
   const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
     setCurrentTab(newValue);
@@ -102,13 +119,31 @@ const AdminPage: React.FC = () => {
       </Typography>
 
       <Tabs value={currentTab} onChange={handleTabChange}>
-        <Tab label="Pending Review" />
+        <Tab
+          label="Pending Review"
+          icon={
+            count > 0 ? (
+              <Chip label={count} color="warning" size="small" />
+            ) : undefined
+          }
+          iconPosition="end"
+        />
         <Tab label="CSV" />
         <Tab label="Projects" />
       </Tabs>
 
       <Box sx={{ mt: 3 }}>
-        {currentTab === 0 && <PendingReviewSection />}
+        {currentTab === 0 && (
+          <>
+            <StripeReviewList
+              flags={flags}
+              pendingCharges={pendingCharges}
+              error={error}
+              onLooksGood={clearFlag}
+            />
+            <PendingReviewSection />
+          </>
+        )}
         {currentTab === 1 && (
           <Box>
             <Typography variant="h6" gutterBottom>

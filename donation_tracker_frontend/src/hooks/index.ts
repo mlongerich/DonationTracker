@@ -19,3 +19,5 @@ export type {
 } from './useSponsorships';
 export { useProjects } from './useProjects';
 export type { UseProjectsOptions, UseProjectsReturn } from './useProjects';
+export { useStripeReview } from './useStripeReview';
+export type { UseStripeReviewReturn } from './useStripeReview';
