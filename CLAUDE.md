@@ -354,11 +354,12 @@ end
 
 - `StripeGateway` wraps the read only Stripe calls (API 2025-08-27.basil, invoice found through InvoicePayment) and returns plain hashes
 - `StripeChargeImporter` handles one charge: succeeded only, invoice lines split per child, single payments to General Donation, links hand entered donations (same donor, amount, child or project, date within 2 days, no project counts as General Donation) instead of duplicating, one advisory lock for all imports
-- `StripeDonorMatcher` and `StripeChildMatcher` find or create the record. Anything created gets a `StripeReviewFlag` (`GET` and `DELETE /api/stripe_review_flags`), shown with pending charges in Admin, Pending Review. No email means the donor form's placeholder (`Donor#set_defaults`). "X and Y" is one child with both names. Hope House Monthly Donation is its own project
+- `StripeDonorMatcher` and `StripeChildMatcher` find or create the record. Anything created gets a `StripeReviewFlag` (`GET` and `DELETE /api/stripe_review_flags`), shown with pending charges in Admin, Pending Review. No email means the donor form's placeholder (`PlaceholderEmail`). "X and Y" is one child with both names. Hope House Monthly Donation is its own project
+- `StripeRefundRecorder` applies refunds. Full means status refunded, partial lowers the amount, unclear means needs_attention. Old CSV donations match by balance transaction ID (txn_). Reports and exports use `Donation.not_refunded`
 - `StripeChargeImportJob` (async adapter, 1 minute delay, reads the charge fresh from Stripe) is queued by the webhook
-- `StripeDonationSyncService` runs the last 7 days plus every `StripePendingCharge` (backup)
+- `StripeDonationSyncService` runs the last 7 days, every `StripePendingCharge` and recent refunds (backup)
 - Undecidable charges become `StripePendingCharge` rows (`GET /api/admin/stripe_pending_charges`), retried every run
-- Entry points: `POST /api/webhooks/stripe` (main, STRIPE_WEBHOOK_SECRET, `charge.succeeded` only) and `POST /internal/stripe/sync` (backup, Bearer STRIPE_SYNC_TOKEN, daily host cron via `deployment/scripts/stripe-sync.sh`, not proxied by nginx). Both inherit `ActionController::API`, not `ApplicationController`
+- Entry points: `POST /api/webhooks/stripe` (main, STRIPE_WEBHOOK_SECRET, `charge.succeeded` and `charge.refunded`) and `POST /internal/stripe/sync` (backup, Bearer STRIPE_SYNC_TOKEN, daily host cron via `deployment/scripts/stripe-sync.sh`, not proxied by nginx). Both inherit `ActionController::API`, not `ApplicationController`
 - Specs use `spec/support/fake_stripe_gateway.rb` (require it explicitly)
 
 **See:** docs/stripe-sync.md

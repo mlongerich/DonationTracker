@@ -5,7 +5,11 @@ require "zlib"
 # Turns one Stripe charge into donations, or leaves it for manual entry.
 #
 # Rules (the same ones used when entering donations by hand):
-# - Only successful charges are stored. Failed and fully refunded charges are ignored.
+# - Only successful charges are stored. Failed charges and charges refunded
+#   before they were added are ignored.
+# - A refund made after the donation was added is applied to it
+#   (StripeRefundRecorder). Older donations are found by the charge's balance
+#   transaction ID.
 # - Donors are matched by Stripe customer ID (through earlier donations) or by
 #   email. A new donor is created from Stripe's details and flagged. Without
 #   an email they get the same placeholder as in the donor form.
@@ -31,9 +35,10 @@ require "zlib"
 #
 # @example Import a charge from the Stripe API
 #   result = StripeChargeImporter.new(charge_hash, gateway: StripeGateway.new).import
-#   result.status # => :imported, :linked, :already_imported, :pending or :ignored
+#   result.status # => :imported, :linked, :already_imported, :refunded, :pending or :ignored
 #
 # @see StripeDonorMatcher and StripeChildMatcher for matching and creating records
+# @see StripeRefundRecorder for what a refund does to a donation
 # @see StripeGateway for the Stripe API calls
 # @see StripeDonationSyncService for the scheduled run
 # @see StripePendingCharge for charges left for manual entry
@@ -60,22 +65,24 @@ class StripeChargeImporter
   end
 
   def import
-    return Result.new(status: :ignored, donations: [], reason: ignore_reason) if ignore_reason
+    return ignored("not successful") unless charge[:status] == "succeeded" && charge[:paid]
 
-    plan = build_plan
-    within_import_lock { already_imported || record_donations(plan) }
-  rescue PendingError => error
-    within_import_lock { already_imported || mark_pending(error.message) }
+    within_import_lock { settle_existing } || import_new
   end
 
   private
 
   attr_reader :charge, :gateway
 
-  def ignore_reason
-    return "not successful" unless charge[:status] == "succeeded" && charge[:paid]
+  def import_new
+    plan = build_plan
+    within_import_lock { settle_existing || (charge[:refunded] ? settle_refunded(plan) : record_donations(plan)) }
+  rescue PendingError => error
+    within_import_lock { settle_existing || (charge[:refunded] ? ignore_refunded : mark_pending(error.message)) }
+  end
 
-    "fully refunded" if charge[:refunded]
+  def ignored(reason)
+    Result.new(status: :ignored, donations: [], reason: reason)
   end
 
   # Gathers everything from Stripe before opening the database transaction.
@@ -87,11 +94,55 @@ class StripeChargeImporter
     { invoice: invoice, allocations: allocations_for(invoice) }
   end
 
-  def already_imported
-    return unless Donation.exists?(stripe_charge_id: charge[:id])
+  # A charge already in the tracker only needs its refund, if any, applied.
+  def settle_existing
+    donations = Donation.where(stripe_charge_id: stored_ids).order(:id).to_a
+    return if donations.empty?
 
+    clear_pending
+    changed = StripeRefundRecorder.new(charge, donations).record
+    Result.new(status: changed ? :refunded : :already_imported, donations: donations)
+  end
+
+  # Donations from the older CSV import carry the balance transaction ID instead.
+  def stored_ids
+    balance_transaction = charge[:balance_transaction]
+    balance_transaction = balance_transaction[:id] if balance_transaction.is_a?(Hash)
+    [ charge[:id], balance_transaction ].compact
+  end
+
+  def clear_pending
     StripePendingCharge.where(stripe_charge_id: charge[:id]).delete_all
-    Result.new(status: :already_imported, donations: [])
+  end
+
+  # A refunded charge is not added. If it looks entered by hand, someone has to
+  # check, because the entry may be for another payment of the same amount
+  # (a donor who paid twice and got one back).
+  def settle_refunded(plan)
+    entries = refunded_hand_entries(plan)
+    return ignore_refunded if entries.empty?
+
+    clear_pending
+    reason = "Stripe payment #{charge[:id]} for the same amount was refunded. Check whether this is that payment"
+    entries.reject { |entry| entry.needs_attention_reason == reason }.each do |entry|
+      entry.update!(status: :needs_attention, needs_attention_reason: reason)
+    end
+    Result.new(status: :pending, donations: entries, reason: reason)
+  end
+
+  def refunded_hand_entries(plan)
+    donor = donor_matcher.find
+    return [] unless donor
+
+    plan[:allocations].each_with_object([]) do |allocation, entries|
+      entry = hand_entered_match(donor, allocation, entries.map(&:id))
+      entries << entry if entry && !entry.refunded?
+    end
+  end
+
+  def ignore_refunded
+    clear_pending
+    ignored("fully refunded")
   end
 
   def within_import_lock(&block)
@@ -121,7 +172,8 @@ class StripeChargeImporter
       end
     end
 
-    StripePendingCharge.where(stripe_charge_id: charge[:id]).delete_all
+    clear_pending
+    StripeRefundRecorder.new(charge, donations).record
     Result.new(status: linked_any ? :linked : :imported, donations: donations)
   end
 

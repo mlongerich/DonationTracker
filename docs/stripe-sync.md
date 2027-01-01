@@ -11,21 +11,23 @@ The tracker adds Stripe donations by itself. A Stripe webhook is the main path a
 
 ```mermaid
 flowchart LR
-  stripe[Stripe webhook charge.succeeded] -->|POST /api/webhooks/stripe| job[StripeChargeImportJob, 1 minute later]
+  stripe[Stripe webhook charge.succeeded or charge.refunded] -->|POST /api/webhooks/stripe| job[StripeChargeImportJob, 1 minute later]
   job -->|charge read fresh from Stripe| importer[StripeChargeImporter]
   cron[Backup, server cron once a day] -->|POST /internal/stripe/sync| sync[StripeDonationSyncService]
   sync -->|each charge from the last 7 days| importer
   sync -->|every charge still waiting| importer
+  sync -->|every charge refunded in the last 7 days| importer
+  importer -->|refund of a donation already added| refund[StripeRefundRecorder]
   importer -->|matched| donation[Donation, through the app's own model]
   importer -->|donation entered by hand| link[Stripe IDs copied onto it]
   importer -->|new donor or child| flag[Created and flagged, StripeReviewFlag]
   importer -->|cannot decide| pending[StripePendingCharge]
 ```
 
-1. Stripe sends `charge.succeeded` to the webhook. The endpoint checks the Stripe signature, queues an import job for one minute later and answers 200 straight away.
+1. Stripe sends `charge.succeeded` or `charge.refunded` to the webhook. The endpoint checks the Stripe signature, queues an import job for one minute later and answers 200 straight away.
 2. The job reads the charge from the Stripe API by ID and hands it to the importer. The minute's wait lets Stripe finish linking a subscription payment to its invoice. Reading the charge fresh means the webhook endpoint's API version in Stripe doesn't matter.
 3. The job runs inside the API process on the async queue, so there is no worker or Redis to run. A job that fails is retried twice, 5 minutes apart.
-4. Once a day the server's cron calls the running API on its own loopback port. The sync lists every Stripe charge from the last 7 days, adds anything the webhook missed and retries every charge still waiting for manual entry. No second Rails process starts, so the API container's memory limit is not touched.
+4. Once a day the server's cron calls the running API on its own loopback port. The sync lists every Stripe charge from the last 7 days, adds anything the webhook missed, retries every charge still waiting for manual entry and checks every charge refunded in the last 7 days, however old the charge is. No second Rails process starts, so the API container's memory limit is not touched.
 
 ---
 
@@ -46,7 +48,7 @@ Both paths go through the same importer, so a charge seen by both is added once.
 
 These are the same rules used when entering donations by hand.
 
-- Only successful charges are stored. Failed charges and fully refunded charges are left out.
+- Only successful charges are stored. Failed charges and charges fully refunded before they were added are left out.
 - Donors are matched by Stripe customer ID (through their earlier donations) or by email, ignoring case. Merged donors follow the merge to the donor they were merged into.
 - A new donor is created from Stripe's name, email, phone and address, and flagged for review. If an active donor has the same name, the flag names them as a possible duplicate.
 - A new donor without an email gets the same @mailinator.com placeholder as in the donor form, built from the phone, then the address, then the name. A donor who already has that placeholder is reused.
@@ -58,6 +60,23 @@ These are the same rules used when entering donations by hand.
 - The donation is created through the Donation model with child_id, so the app's own sponsorship flow runs and creates the sponsorship and its project as the form does.
 - Single payments without a plan, and invoice items outside a subscription, go to General Donation. So does the "General Monthly Donation" plan. The "Hope House Monthly Donation" plan has its own project with that name.
 - Amounts are the gross charge in cents, and the date is the charge's UTC date.
+
+---
+
+## Refunds
+
+| Refund | What happens to the donation |
+|---|---|
+| Full | Marked Refunded. The amount stays as history. |
+| Partial, one USD donation | The amount is lowered to what was kept. |
+| Partial, charge split between several donations or not in USD | Marked Needs Attention with the refunded amount, because Stripe does not say which donation it was for. It still counts in full until someone settles it. |
+| Full, but the donations with that Stripe ID add up to more than the charge | Marked Needs Attention, because only one of them was refunded. |
+| Full, and the payment looks entered by hand without a Stripe ID | The hand entry is marked Needs Attention, because it may be for another payment of the same amount. |
+
+- Refunded donations are left out of the donation report and the donor export. The Donations page labels them Refunded.
+- Donations from the older CSV import store the balance transaction ID (txn_...) instead of the charge ID. The importer looks for both, so refunds reach them too.
+- A partial refund is always worked out from the charge, so seeing it twice does not take it off twice.
+- A donation someone has settled is not sent to review again for the same refund. The app has no screen for editing a donation yet, so settling one means changing its status or amount in the database.
 
 ---
 
@@ -99,7 +118,7 @@ Set these in the server's `.env`, next to `docker-compose.prod.yml`, then recrea
 
 | Variable | Required | What it is |
 |---|---|---|
-| STRIPE_API_KEY | Yes | Restricted Stripe key with read access to Charges, Customers, Invoices and Prices. Nothing else. Both paths use it. |
+| STRIPE_API_KEY | Yes | Restricted Stripe key with read access to Charges and Refunds, Customers, Invoices and Prices. Nothing else. Both paths use it. |
 | STRIPE_WEBHOOK_SECRET | Yes | Signing secret (whsec_...) of the Stripe webhook destination. |
 | STRIPE_SYNC_TOKEN | Yes | Shared secret the backup cron job sends. Generate with `openssl rand -hex 32`. |
 
@@ -118,8 +137,8 @@ Without STRIPE_WEBHOOK_SECRET the webhook answers 503, and without STRIPE_SYNC_T
 
 ### 2. Webhook destination
 
-1. In the Stripe Dashboard, in live mode, open Developers, then Webhooks, then Add destination (older dashboards say Add endpoint).
-2. Choose events from your account, then select only `charge.succeeded`.
+1. In the Stripe Dashboard, in live mode and not in a sandbox or test mode, open Developers, then Webhooks, then Add destination (older dashboards say Add endpoint).
+2. Choose events from your account, then select only `charge.succeeded` and `charge.refunded`.
 3. Choose the Snapshot payload, not Thin, because the endpoint reads the charge ID from the snapshot. Then choose Webhook endpoint as the destination type.
 4. Set the endpoint URL to `https://donations.projectsforasia.com/api/webhooks/stripe` and create the destination.
 5. On the destination's page, reveal the signing secret (whsec_...) and copy it into STRIPE_WEBHOOK_SECRET in `.env`.
@@ -166,7 +185,8 @@ Stripe's "Send test event" button sends a made up charge ID. The job then logs a
 
 ## Not covered
 
-- Refunds after a donation was added. A later refund does not change the donation.
+- Refunds that fail after Stripe reported them. The donation stays Refunded.
+- Disputes and chargebacks.
 - Subscription cancellations. Sponsorships are not ended automatically.
 - The old CSV importer is unchanged and still available on the Admin page.
 

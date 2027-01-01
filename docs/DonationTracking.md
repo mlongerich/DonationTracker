@@ -45,11 +45,13 @@
   - **Model method:** has_donations? uses donations.exists? via direct has_many association
   - See tickets/TICKET-055-sponsorship-reactivate-delete-actions.md for full details
 - TICKET-026 - Stripe Donation Sync 🔵 (2027-01-01) **[Live]**
-  - **Webhook (main path):** `POST /api/webhooks/stripe` checks the signature on `charge.succeeded` and queues an in-process import job for a minute later
+  - **Webhook (main path):** `POST /api/webhooks/stripe` checks the signature on `charge.succeeded` and `charge.refunded` and queues an in-process import job for a minute later
   - **Daily Sync (backup):** Server cron calls `POST /internal/stripe/sync`, which adds anything missed from the last 7 days
   - **Same Rules as Manual Entry:** Successful charges only, single payments to General Donation, one donation per child per charge from the invoice lines
   - **No Duplicates:** Skips charges already imported and links donations entered by hand (Stripe IDs copied on), including general donations saved without a project
   - **New Donors and Children:** Created from Stripe automatically and flagged (StripeReviewFlag) until an admin clicks Looks good. Donors without an email get the donor form's placeholder, close child names are noted on the flag, and a plan naming two children gets one child with both names
+  - **Refunds:** A full refund marks the donation Refunded, a partial refund lowers it to the amount kept, and unclear ones go to Pending Review. Refunded donations are left out of the report and the donor export
+  - **Placeholder Emails:** PlaceholderEmail builds them for the form, the API and the CSV import, and drops characters an email cannot contain
   - **Hope House:** The Hope House Monthly Donation plan has its own project
   - **Admin List:** Pending Review shows flagged records and charges that were not imported, with a count on the tab
   - **Manual Entry List:** Charges the sync cannot settle are stored as StripePendingCharge with a reason and retried every run

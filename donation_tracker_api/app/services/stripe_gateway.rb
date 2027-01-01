@@ -33,6 +33,12 @@ class StripeGateway
     end
   end
 
+  # The charges refunded since the given time, however old the charges are.
+  def refunded_charge_ids_since(time)
+    Stripe::Refund.list({ created: { gte: time.to_i }, limit: 100 })
+      .auto_paging_each.filter_map { |refund| stripe_id(refund[:charge]) }.uniq
+  end
+
   def charge(charge_id)
     Stripe::Charge.retrieve(charge_id).to_hash
   end

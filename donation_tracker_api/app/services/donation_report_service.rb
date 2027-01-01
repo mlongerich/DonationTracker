@@ -7,6 +7,7 @@ require "csv"
 # This service provides:
 # - CSV export with donation details and donor contact info
 # - Per-donor totals: period, year-to-date, all-time (using SQL aggregates)
+# - Refunded donations left out of the list and every total
 # - Currency formatting (cents → dollars)
 # - Email visibility (hides @mailinator.com for anonymous donors)
 #
@@ -39,7 +40,7 @@ class DonationReportService
 
   def self.generate_report(start_date:, end_date:)
     # Get donations with eager loading to avoid N+1
-    donations = Donation
+    donations = Donation.not_refunded
       .includes(:donor, :project, sponsorship: :child)
       .where(date: start_date..end_date)
       .order(date: :asc)
@@ -75,7 +76,7 @@ class DonationReportService
 
   def self.generate_json_report(start_date:, end_date:)
     # Get donations with eager loading to avoid N+1
-    donations = Donation
+    donations = Donation.not_refunded
       .includes(:donor, :project, sponsorship: :child)
       .where(date: start_date..end_date)
       .order(date: :asc)
@@ -120,8 +121,8 @@ class DonationReportService
       project = Project.find_by(id: project_id)
       next unless project
 
-      period_total = Donation.where(project_id: project_id, date: start_date..end_date).sum(:amount)
-      all_time_total = Donation.where(project_id: project_id).sum(:amount)
+      period_total = Donation.not_refunded.where(project_id: project_id, date: start_date..end_date).sum(:amount)
+      all_time_total = Donation.not_refunded.where(project_id: project_id).sum(:amount)
 
       {
         project_id: project_id, # For frontend filtering
@@ -154,11 +155,11 @@ class DonationReportService
     donor_ids.each do |donor_id|
       next unless donor_id
 
-      period_total = Donation.where(donor_id: donor_id, date: start_date..end_date).sum(:amount)
+      period_total = Donation.not_refunded.where(donor_id: donor_id, date: start_date..end_date).sum(:amount)
       year_start = start_date.beginning_of_year
       year_end = start_date.end_of_year
-      year_total = Donation.where(donor_id: donor_id, date: year_start..year_end).sum(:amount)
-      all_time_total = Donation.where(donor_id: donor_id).sum(:amount)
+      year_total = Donation.not_refunded.where(donor_id: donor_id, date: year_start..year_end).sum(:amount)
+      all_time_total = Donation.not_refunded.where(donor_id: donor_id).sum(:amount)
 
       totals[donor_id] = {
         period: period_total,

@@ -25,7 +25,8 @@ RSpec.describe StripeDonationSyncService do
     gateway.add_charge(stripe_charge(id: "ch_failed", created: 1.day.ago, status: "failed", paid: false))
     gateway.add_charge(stripe_charge(id: "ch_baht", created: 1.day.ago, currency: "thb"))
 
-    expect(sync).to eq(checked: 3, imported: 1, linked: 0, already_imported: 0, pending: 1, ignored: 1, errors: [])
+    expect(sync).to eq(checked: 3, imported: 1, linked: 0, already_imported: 0, pending: 1, ignored: 1,
+                       refunded: 0, errors: [])
   end
 
   it "retries charges left for manual entry after they fall outside the window" do
@@ -58,5 +59,32 @@ RSpec.describe StripeDonationSyncService do
     sync
 
     expect(Donation.pluck(:stripe_charge_id)).to eq(%w[ch_fine])
+  end
+
+  describe "refunds" do
+    let(:charge) { stripe_charge(id: "ch_back", created: 60.days.ago) }
+
+    before do
+      create(:donation, :stripe, donor: donor, project: general, amount: 10_000, stripe_charge_id: "ch_back")
+      gateway.add_charge(charge.merge(refunded: true, amount_refunded: 10_000))
+    end
+
+    it "catches a recent refund of an old charge" do
+      gateway.add_refund("ch_back", created: 1.day.ago)
+
+      expect(sync[:refunded]).to eq(1)
+    end
+
+    it "leaves refunds from before the window alone" do
+      gateway.add_refund("ch_back", created: 30.days.ago)
+
+      expect(sync[:refunded]).to eq(0)
+    end
+
+    it "reports when the refunds can't be read" do
+      allow(gateway).to receive(:refunded_charge_ids_since).and_raise(Stripe::PermissionError, "no access")
+
+      expect(sync[:errors]).to eq([ { charge_id: "refunds", message: "no access" } ])
+    end
   end
 end

@@ -20,6 +20,7 @@
 # @see Donation for donation relationship
 # @see Sponsorship for sponsorship relationship
 # @see DonorService for smart email matching logic
+# @see PlaceholderEmail for the email given to a donor without one
 # @see TICKET-062 for soft-delete implementation
 class Donor < ApplicationRecord
   include Discard::Model
@@ -92,22 +93,7 @@ class Donor < ApplicationRecord
   def set_defaults
     self.name = "Anonymous" if name.blank?
 
-    if email.blank?
-      # Priority: phone > address > name
-      if phone.present?
-        sanitized_phone = phone.gsub(/\D/, "")
-        self.email = "anonymous-#{sanitized_phone}@mailinator.com"
-      elsif address_line1.present? || city.present?
-        # Generate from address components
-        address_parts = [ address_line1, city ].compact.reject(&:blank?)
-        sanitized_address = address_parts.join("-").gsub(/\s+/, "").downcase
-        self.email = "anonymous-#{sanitized_address}@mailinator.com"
-      else
-        # Pure anonymous - use name
-        clean_name = name.gsub(/\s+/, "")
-        self.email = "#{clean_name}@mailinator.com"
-      end
-    end
+    self.email = PlaceholderEmail.new(name: name, phone: phone, address_line1: address_line1, city: city).to_s if email.blank?
   end
 
   def normalize_zip_code

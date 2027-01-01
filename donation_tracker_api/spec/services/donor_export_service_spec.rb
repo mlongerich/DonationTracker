@@ -92,4 +92,18 @@ RSpec.describe DonorExportService do
       expect(rows[1][1]).to eq("")
     end
   end
+
+  describe "refunded donations" do
+    let(:donor) { create(:donor) }
+    let(:row) { CSV.parse(described_class.generate_csv(Donor.where(id: donor.id)), headers: true).first }
+
+    before do
+      create(:donation, donor: donor, amount: 10_000, date: Date.new(2025, 6, 15))
+      create(:donation, donor: donor, amount: 7_000, date: Date.new(2025, 6, 16), status: :refunded)
+    end
+
+    it "are left out of the donor's figures" do
+      expect(row.values_at("Total Donated", "Donation Count", "Last Donation Date")).to eq([ "$100.00", "1", "2025-06-15" ])
+    end
+  end
 end

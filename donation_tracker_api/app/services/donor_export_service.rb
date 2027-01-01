@@ -7,6 +7,7 @@ require "csv"
 # This service provides:
 # - CSV export with phone, address, and donation statistics
 # - Efficient SQL aggregates (avoids N+1 queries)
+# - Refunded donations left out of the statistics
 # - Currency formatting (cents → dollars)
 # - Status column (Active/Archived)
 #
@@ -39,7 +40,7 @@ class DonorExportService
   def self.generate_csv(donors_scope)
     # Preload aggregates to avoid N+1 queries
     donors_with_stats = donors_scope
-      .left_joins(:donations)
+      .joins("LEFT OUTER JOIN donations ON donations.donor_id = donors.id AND donations.status <> 'refunded'")
       .group("donors.id")
       .select(
         "donors.*",
@@ -63,7 +64,7 @@ class DonorExportService
           donor.country || "",
           format_currency(donor.total_donated_cents.to_i),
           donor.donation_count.to_i,
-          donor.last_donation_date&.strftime("%Y-%m-%d") || "",
+          donor[:last_donation_date]&.strftime("%Y-%m-%d") || "",
           donor.discarded? ? "Archived" : "Active"
         ]
       end

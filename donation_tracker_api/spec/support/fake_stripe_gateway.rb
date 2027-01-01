@@ -16,6 +16,7 @@ class FakeStripeGateway
     @invoices = {}
     @prices = {}
     @customers = {}
+    @refunds = []
   end
 
   def add_charge(charge, invoice: nil)
@@ -26,6 +27,14 @@ class FakeStripeGateway
 
   def each_charge_since(time, &block)
     charges.values.select { |charge| charge[:created] >= time.to_i }.each(&block)
+  end
+
+  def add_refund(charge_id, created:)
+    @refunds << { charge: charge_id, created: created }
+  end
+
+  def refunded_charge_ids_since(time)
+    @refunds.select { |refund| refund[:created] >= time }.map { |refund| refund[:charge] }.uniq
   end
 
   def charge(charge_id)
@@ -56,6 +65,8 @@ module StripeHashHelpers
       status: "succeeded",
       paid: true,
       refunded: false,
+      amount_refunded: 0,
+      balance_transaction: "txn_#{id}",
       created: created.to_i,
       customer: customer,
       payment_intent: "pi_#{id}",
