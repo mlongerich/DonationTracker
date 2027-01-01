@@ -202,11 +202,12 @@ RSpec.describe StripeChargeImporter do
   describe "charges left for manual entry" do
     let(:charge) { stripe_charge(id: "ch_pending", amount: 100_000, created: created, email: "new@example.com") }
 
-    it "leaves a charge from a new donor for manual entry" do
-      expect(import(charge).status).to eq(:pending)
+    before do
+      gateway.prices["price_unknown"] = { nickname: "Christmas Hampers", metadata: {} }
+      gateway.add_charge(charge, invoice: stripe_invoice(id: "in_unknown", lines: [ stripe_line(amount: 100_000, price: "price_unknown") ]))
     end
 
-    it "does not create the new donor" do
+    it "does not create the donor when the plan can't be settled" do
       expect { import(charge) }.not_to change(Donor, :count)
     end
 
@@ -224,20 +225,6 @@ RSpec.describe StripeChargeImporter do
       expect { import(charge) }.not_to change(StripePendingCharge, :count)
     end
 
-    it "leaves a sponsorship for a child who isn't in the tracker" do
-      gateway.add_charge(charge.merge(billing_details: { email: "donor@example.com" }),
-                         invoice: sponsorship_invoice(id: "in_new_child", child_name: "Somchai"))
-
-      expect(import(gateway.charge("ch_pending")).reason).to start_with("Somchai isn't a child in the tracker yet")
-    end
-
-    it "does not create the child" do
-      gateway.add_charge(charge.merge(billing_details: { email: "donor@example.com" }),
-                         invoice: sponsorship_invoice(id: "in_new_child", child_name: "Somchai"))
-
-      expect { import(gateway.charge("ch_pending")) }.not_to change(Child, :count)
-    end
-
     it "leaves a plan it doesn't recognize" do
       gateway.prices["price_odd"] = { nickname: "Christmas Hampers", metadata: {} }
       gateway.add_charge(charge.merge(billing_details: { email: "donor@example.com" }),
@@ -251,12 +238,156 @@ RSpec.describe StripeChargeImporter do
         .to eq("Charged in THB, not USD")
     end
 
-    it "removes the pending row once the donor exists" do
+    it "removes the pending row once the charge can be settled" do
       import(charge)
-      create(:donor, email: "new@example.com")
+      gateway.prices["price_unknown"][:nickname] = "$1000 - General Monthly Donation"
       import(charge)
 
       expect(StripePendingCharge.count).to eq(0)
+    end
+  end
+
+  describe "new donor" do
+    let(:charge) { stripe_charge(id: "ch_new_donor", created: created, customer: "cus_new", email: "new@example.com") }
+
+    it "creates the donor from Stripe's name and email" do
+      import(charge)
+
+      expect(Donor.last.slice(:name, :email)).to eq("name" => "Test Donor", "email" => "new@example.com")
+    end
+
+    it "adds the donation to the new donor" do
+      import(charge)
+
+      expect(Donation.last.donor).to eq(Donor.find_by!(email: "new@example.com"))
+    end
+
+    it "flags the donor for review" do
+      import(charge)
+
+      expect(StripeReviewFlag.last.slice(:record, :reason, :stripe_charge_id))
+        .to eq("record" => Donor.last, "reason" => "New donor from Stripe", "stripe_charge_id" => "ch_new_donor")
+    end
+
+    it "says who it may duplicate when an active donor has the same name" do
+      twin = create(:donor, name: "test donor", email: "twin@example.com")
+      import(charge)
+
+      expect(StripeReviewFlag.last.reason)
+        .to eq("New donor from Stripe. Possible duplicate of test donor (twin@example.com)")
+      expect(twin.reload).to be_kept
+    end
+
+    it "creates the donor once for two charges" do
+      import(charge)
+
+      expect { import(charge.merge(id: "ch_new_donor_2", customer: "cus_other")) }.not_to change(Donor, :count)
+    end
+
+    it "leaves the charge pending when Stripe has no email for the donor" do
+      result = import(charge.merge(billing_details: { email: nil, name: "Walk In" }))
+
+      expect(result.reason).to eq("New donor without an email in Stripe. Add the donor with the form, then enter this donation by hand")
+    end
+
+    it "leaves the charge pending when the donor can't be saved" do
+      result = import(charge.merge(billing_details: { email: "not an email", name: "Walk In" }))
+
+      expect(result.reason).to start_with("Couldn't create the donor")
+    end
+
+    it "does not double count a donation entered by hand under another email" do
+      twin = create(:donor, name: "Test Donor", email: "twin@example.com")
+      create(:donation, :stripe, donor: twin, project: general, amount: 10_000, date: Date.new(2026, 12, 4))
+
+      expect(import(charge).reason)
+        .to eq("Looks already entered by hand for Test Donor (twin@example.com), whose email in Stripe is different")
+    end
+  end
+
+  describe "new child" do
+    let(:charge) { stripe_charge(id: "ch_new_child", created: created) }
+
+    def import_plan(label, amount: 10_000)
+      gateway.prices["price_plan"] = { nickname: label, metadata: {} }
+      gateway.add_charge(charge.merge(amount: amount),
+                         invoice: stripe_invoice(id: "in_plan", lines: [ stripe_line(amount: amount, price: "price_plan") ]))
+      import(gateway.charge("ch_new_child"))
+    end
+
+    it "creates the child named by the plan" do
+      import_plan("Monthly Sponsorship Donation for Somchai")
+
+      expect(Child.last.name).to eq("Somchai")
+    end
+
+    it "sponsors the new child with the donation" do
+      import_plan("Monthly Sponsorship Donation for Somchai")
+
+      expect(Donation.last.sponsorship.child.name).to eq("Somchai")
+    end
+
+    it "flags the child for review" do
+      import_plan("Monthly Sponsorship Donation for Somchai")
+
+      expect(StripeReviewFlag.last.slice(:record, :reason)).to eq("record" => Child.last, "reason" => "New child from Stripe")
+    end
+
+    it "reads plans worded Monthly Sponsorship for" do
+      bundit = create(:child, name: "Bundit")
+      import_plan("Monthly Sponsorship for Bundit")
+
+      expect(Donation.last.sponsorship.child).to eq(bundit)
+    end
+
+    it "does not create a child whose name is close to an existing one" do
+      create(:child, name: "Somchay")
+
+      expect(import_plan("Monthly Sponsorship Donation for Somchai").reason)
+        .to eq("Somchai isn't a child in the tracker, but the name is close to Somchay. Add the child with the form if they are different")
+    end
+
+    it "imports an exact match even when another name is close" do
+      create(:child, name: "Buntita")
+      bundit = create(:child, name: "Bundit")
+      import_plan("Monthly Sponsorship for Bundit")
+
+      expect(Donation.last.sponsorship.child).to eq(bundit)
+    end
+
+    it "leaves a plan that names two children" do
+      expect(import_plan("Monthly sponsorship for Sarud and Saran").reason)
+        .to eq("Plan names more than one child (Sarud, Saran)")
+    end
+
+    it "does not split a name that contains the letters and" do
+      import_plan("Monthly Sponsorship for Sandra")
+
+      expect(Child.last.name).to eq("Sandra")
+    end
+
+    it "does not double count a sponsorship entered by hand as a general donation" do
+      create(:donation, :stripe, donor: donor, project: nil, amount: 10_000, date: Date.new(2026, 12, 4))
+
+      expect(import_plan("Monthly Sponsorship Donation for Somchai").reason)
+        .to eq("Already entered by hand as a general donation, but the plan is for Somchai. Move that donation to the child")
+    end
+
+    it "does not create the child when the donation is left pending" do
+      create(:donation, :stripe, donor: donor, project: nil, amount: 10_000, date: Date.new(2026, 12, 4))
+
+      expect { import_plan("Monthly Sponsorship Donation for Somchai") }.not_to change(Child, :count)
+    end
+  end
+
+  describe "Hope House plan" do
+    it "goes to General Donation, as it does when entered by hand" do
+      charge = stripe_charge(id: "ch_hope", amount: 2_500, created: created)
+      gateway.prices["price_hope"] = { nickname: "Hope House Monthly Donation", metadata: {} }
+      gateway.add_charge(charge, invoice: stripe_invoice(id: "in_hope", lines: [ stripe_line(amount: 2_500, price: "price_hope") ]))
+      import(charge)
+
+      expect(Donation.last.project).to eq(general)
     end
   end
 

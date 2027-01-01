@@ -23,6 +23,7 @@ class Child < ApplicationRecord
   has_many :sponsorships, dependent: :restrict_with_exception
   has_many :donors, through: :sponsorships
   has_many :donations, through: :sponsorships
+  has_one :stripe_review_flag, as: :record, dependent: :destroy
 
   before_discard :check_active_sponsorships
 

@@ -28,6 +28,7 @@ class Donor < ApplicationRecord
   has_many :donations, dependent: :restrict_with_exception
   has_many :sponsorships, dependent: :restrict_with_exception
   has_many :children, through: :sponsorships
+  has_one :stripe_review_flag, as: :record, dependent: :destroy
 
   before_validation :set_defaults
   before_validation :normalize_zip_code

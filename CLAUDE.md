@@ -353,7 +353,8 @@ end
 **PERMANENT:** Stripe webhook is the main path, a daily scheduled sync is the backup. Both add Stripe charges as donations with no manual work
 
 - `StripeGateway` wraps the read only Stripe calls (API 2025-08-27.basil, invoice found through InvoicePayment) and returns plain hashes
-- `StripeChargeImporter` handles one charge: succeeded only, existing donors and children only, invoice lines split per child, single payments to General Donation, links hand entered donations (same donor, amount, child or project, date within 2 days, no project counts as General Donation) instead of duplicating, advisory lock per charge
+- `StripeChargeImporter` handles one charge: succeeded only, invoice lines split per child, single payments to General Donation, links hand entered donations (same donor, amount, child or project, date within 2 days, no project counts as General Donation) instead of duplicating, one advisory lock for all imports
+- `StripeDonorMatcher` and `StripeChildMatcher` find or create the record. Anything created gets a `StripeReviewFlag` (`GET` and `DELETE /api/stripe_review_flags`), shown with pending charges in Admin, Pending Review. Names close to an existing child's are never created, they stay pending
 - `StripeChargeImportJob` (async adapter, 1 minute delay, reads the charge fresh from Stripe) is queued by the webhook
 - `StripeDonationSyncService` runs the last 7 days plus every `StripePendingCharge` (backup)
 - Undecidable charges become `StripePendingCharge` rows (`GET /api/admin/stripe_pending_charges`), retried every run
@@ -814,7 +815,7 @@ export const parseCurrency = (dollars: string | number): number => {
 **Purpose:** Group administrative/configuration features separately from operational pages
 
 **Current Structure (as of TICKET-119, TICKET-091):**
-- **Tab 0**: Pending Review - Donations needing attention (TICKET-111)
+- **Tab 0**: Pending Review - Stripe records to check and charges not imported (TICKET-026), donations needing attention (TICKET-111)
 - **Tab 1**: CSV - Donor export + Stripe CSV import (TICKET-088, TICKET-091)
 - **Tab 2**: Projects - Project CRUD and archive management (TICKET-119)
 

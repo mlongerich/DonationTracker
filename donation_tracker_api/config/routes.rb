@@ -49,6 +49,7 @@ Rails.application.routes.draw do
     # Admin endpoints
     post "admin/import/stripe_payments", to: "admin#import_stripe_payments"
     get "admin/stripe_pending_charges", to: "admin#stripe_pending_charges"
+    resources :stripe_review_flags, only: [ :index, :destroy ]
 
     # Reports endpoints
     get "reports/donations", to: "reports#donations"

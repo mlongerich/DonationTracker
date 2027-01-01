@@ -1,6 +1,6 @@
 # Stripe Donation Sync – TICKET-026
 
-**Status:** Ready for review
+**Status:** Live since 2027-01-01
 **Owner:** Michael
 
 The tracker adds Stripe donations by itself. A Stripe webhook is the main path and adds each payment within a couple of minutes. A scheduled sync on the server runs once a day as the backup, so a missed webhook still lands within a day. Nobody needs to copy rows from the PFA Online Payments sheet any more.
@@ -18,6 +18,7 @@ flowchart LR
   sync -->|every charge still waiting| importer
   importer -->|matched| donation[Donation, through the app's own model]
   importer -->|donation entered by hand| link[Stripe IDs copied onto it]
+  importer -->|new donor or child| flag[Created and flagged, StripeReviewFlag]
   importer -->|cannot decide| pending[StripePendingCharge]
 ```
 
@@ -47,11 +48,13 @@ These are the same rules used when entering donations by hand.
 
 - Only successful charges are stored. Failed charges and fully refunded charges are left out.
 - Donors are matched by Stripe customer ID (through their earlier donations) or by email, ignoring case. Merged donors follow the merge to the donor they were merged into.
-- New donors are never created by the sync. They go through the app's donor form.
+- A new donor is created from Stripe's name and email, and flagged for review. If an active donor has the same name, the flag names them as a possible duplicate. Without an email in Stripe, no donor is created and the charge waits.
 - A charge that paid an invoice is split by the invoice's lines. A donor with one subscription per child gets one donation per child per charge, even though the Stripe export repeats each charge once per subscription.
-- A sponsorship line maps to a child by metadata child_id first, then by the plan name "Monthly Sponsorship Donation for <child>". New children are never created by the sync. They go through the app's child form.
+- A sponsorship line maps to a child by metadata child_id first, then by the plan name "Monthly Sponsorship Donation for <child>" or "Monthly Sponsorship for <child>".
+- A child who is not in the tracker is created and flagged for review. When the name is close to an existing child's (Bundit and Buntita, for example), nothing is created and the charge waits, because it could be a typo.
+- When a charge has to wait for any reason, no donor or child is created for it.
 - The donation is created through the Donation model with child_id, so the app's own sponsorship flow runs and creates the sponsorship and its project as the form does.
-- Single payments without a plan, and invoice items outside a subscription, go to General Donation. So does the "General Monthly Donation" plan.
+- Single payments without a plan, and invoice items outside a subscription, go to General Donation. So do the "General Monthly Donation" and "Hope House Monthly Donation" plans.
 - Amounts are the gross charge in cents, and the date is the charge's UTC date.
 
 ---
@@ -60,20 +63,31 @@ These are the same rules used when entering donations by hand.
 
 - Every donation the sync creates keeps its Stripe charge ID, customer ID, subscription ID and invoice ID.
 - A charge that already has a donation is skipped, so overlapping runs and webhook retries are safe.
-- Each charge is handled inside a Postgres advisory lock, so the webhook and the cron job cannot both add the same charge at the same moment.
+- Imports take turns under one Postgres advisory lock, so the webhook and the cron job cannot both add the same charge or create the same donor at the same moment.
 - Donations entered by hand since February 2026 have no Stripe IDs. Before creating a donation, the importer looks for one with the same donor, amount, child or project and payment method Stripe, dated within 2 days and with no charge ID. When it finds one, it copies the Stripe IDs onto it and adds nothing. A donation saved without a project counts as General Donation, because that is how the app shows it.
+- A sponsorship payment that was entered by hand as a general donation waits for an admin to move it, so it is not counted twice. The same goes for a payment entered by hand for a donor with the same name but another email.
 
 ---
 
 ## Charges left for manual entry
 
-When the rules cannot settle a charge, the importer stores a StripePendingCharge with the reason. Typical reasons are a new donor, a child who is not in the tracker yet, a plan name the sync does not recognize, invoice lines that do not add up to the charge, or a currency other than USD.
+When the rules cannot settle a charge, the importer stores a StripePendingCharge with the reason. Typical reasons are a new donor without an email, a child's name close to an existing one, a plan that names two children, a plan name the sync does not recognize, invoice lines that do not add up to the charge, or a currency other than USD.
 
 - `GET /api/admin/stripe_pending_charges` lists them, newest first, for signed in admins.
 - Each sync run also reports how many are pending.
 - Every run retries them. Once the donor or child has been added with the form, the next run imports the charge. If the donation has been entered by hand instead, the next run links it and removes the pending row.
 
-An Admin page list for these rows is a follow-up.
+The Admin page shows these charges under Pending Review, marked Not imported.
+
+---
+
+## New donors and children to check
+
+Each donor or child the importer creates gets a StripeReviewFlag. The Admin page lists them under Pending Review with a Looks good button, and the tab shows how many items need a look.
+
+- `GET /api/stripe_review_flags` lists the flags, newest first. Archived and merged records are left out.
+- `DELETE /api/stripe_review_flags/:id` clears a flag and keeps the record.
+- To deal with a duplicate donor, merge the two on the Donors page. The flag then disappears by itself.
 
 ---
 
@@ -95,16 +109,16 @@ Without STRIPE_WEBHOOK_SECRET the webhook answers 503, and without STRIPE_SYNC_T
 
 ### 1. Restricted API key
 
-1. In the Stripe Dashboard, in live mode, open Developers, then API keys, then Create restricted key.
+1. In the Stripe Dashboard, in live mode, open Developers, then API keys, then Create secret key. Choose Building your own integration, then Custom permissions.
 2. Name it "Donation tracker sync".
-3. Set Read on Charges, Customers, Invoices and Prices. Leave everything else at None.
+3. Set Read on Charges and Refunds, Customers, Invoices and Prices. Leave everything else at None.
 4. Create the key and copy it (rk_live_...) into STRIPE_API_KEY in the server's `.env`.
 
 ### 2. Webhook destination
 
 1. In the Stripe Dashboard, in live mode, open Developers, then Webhooks, then Add destination (older dashboards say Add endpoint).
 2. Choose events from your account, then select only `charge.succeeded`.
-3. Choose Webhook endpoint as the destination type.
+3. Choose the Snapshot payload, not Thin, because the endpoint reads the charge ID from the snapshot. Then choose Webhook endpoint as the destination type.
 4. Set the endpoint URL to `https://donations.projectsforasia.com/api/webhooks/stripe` and create the destination.
 5. On the destination's page, reveal the signing secret (whsec_...) and copy it into STRIPE_WEBHOOK_SECRET in `.env`.
 
@@ -124,10 +138,10 @@ No nginx change is needed because the path sits under /api.
 deployment/scripts/stripe-sync.sh
 ```
 
-2. Add the cron line on the server (`crontab -e`), adjusting the path to where the repo lives. It runs daily at 2.15 server time.
+2. Add the cron line on the server (`crontab -e`), adjusting the path to where the repo lives. It runs daily at 2.15 server time (UTC). The deploy user cannot write to /var/log, so the log goes to its home folder.
 
 ```cron
-15 2 * * * /var/www/donation-tracker/deployment/scripts/stripe-sync.sh >> /var/log/stripe-sync.log 2>&1
+15 2 * * * /var/www/donation-tracker/deployment/scripts/stripe-sync.sh >> /home/deploy/logs/stripe-sync.log 2>&1
 ```
 
 To backfill a longer period once, call the endpoint with a days parameter (at most 90).

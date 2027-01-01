@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_31_100000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -129,6 +129,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_100000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["stripe_charge_id"], name: "index_stripe_pending_charges_on_stripe_charge_id", unique: true
+  end
+
+  create_table "stripe_review_flags", force: :cascade do |t|
+    t.string "record_type", null: false
+    t.bigint "record_id", null: false
+    t.string "stripe_charge_id"
+    t.text "reason", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["record_type", "record_id"], name: "index_stripe_review_flags_on_record", unique: true
   end
 
   create_table "users", force: :cascade do |t|

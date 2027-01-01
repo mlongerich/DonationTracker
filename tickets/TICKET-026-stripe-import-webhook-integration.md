@@ -1,6 +1,6 @@
 ## [TICKET-026] Stripe Webhook Integration (Real-time Sync)
 
-**Status:** 🔵 In Review (2026-12-31). Built as a webhook (main path) plus a daily backup sync, with its own import rules. See docs/stripe-sync.md, which supersedes the technical approach below.
+**Status:** 🔵 Live since 2027-01-01, with automatic creation and review of new donors and children added the same day. Built as a webhook (main path) plus a daily backup sync, with its own import rules. See docs/stripe-sync.md, which supersedes the technical approach below.
 **Priority:** 🟡 Medium (Production Enhancement)
 **Dependencies:**
 - TICKET-070 (Stripe CSV Import Foundation) - **COMPLETE** ✅
