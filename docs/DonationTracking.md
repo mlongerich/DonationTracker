@@ -20,6 +20,9 @@
 **Last Updated:** 2027-01-01
 
 **Latest Milestones:**
+- Daily Database Backup and Browser Refresh Fix ✅ (2027-01-01)
+  - **Backup:** `deployment/scripts/db-backup.sh` saves a compressed backup every day at 1.45 UTC and keeps 30 days. See deployment/DEPLOYMENT-DOCKER.md
+  - **Browser Refresh:** nginx tells browsers to check for a new version of index.html on every load
 - Rails 8.1 Upgrade ✅ (2027-01-01)
   - **Gems:** Rails 8.0.5.2 to 8.1.4.1, paper_trail 16.0.0 to 17.1.0 and bullet 8.0.8 to 8.3.1. Rails 8.0 support ended 2026-10-07
   - **Framework Defaults:** load_defaults stays at 8.0, so the new 8.1 defaults are not active yet
