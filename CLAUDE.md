@@ -348,6 +348,20 @@ end
 
 **See:** docs/PATTERNS.md for implementation details
 
+#### Stripe Donation Sync Pattern (TICKET-026)
+
+**PERMANENT:** Stripe webhook is the main path, a daily scheduled sync is the backup. Both add Stripe charges as donations with no manual work
+
+- `StripeGateway` wraps the read only Stripe calls (API 2025-08-27.basil, invoice found through InvoicePayment) and returns plain hashes
+- `StripeChargeImporter` handles one charge: succeeded only, existing donors and children only, invoice lines split per child, single payments to General Donation, links hand entered donations (same donor, amount, child or project, date within 2 days) instead of duplicating, advisory lock per charge
+- `StripeChargeImportJob` (async adapter, 1 minute delay, reads the charge fresh from Stripe) is queued by the webhook
+- `StripeDonationSyncService` runs the last 7 days plus every `StripePendingCharge` (backup)
+- Undecidable charges become `StripePendingCharge` rows (`GET /api/admin/stripe_pending_charges`), retried every run
+- Entry points: `POST /api/webhooks/stripe` (main, STRIPE_WEBHOOK_SECRET, `charge.succeeded` only) and `POST /internal/stripe/sync` (backup, Bearer STRIPE_SYNC_TOKEN, daily host cron via `deployment/scripts/stripe-sync.sh`, not proxied by nginx). Both inherit `ActionController::API`, not `ApplicationController`
+- Specs use `spec/support/fake_stripe_gateway.rb` (require it explicitly)
+
+**See:** docs/stripe-sync.md
+
 #### Donor CSV Export Pattern (TICKET-088)
 
 **Purpose:** Export donor contact info and donation statistics to CSV (13 columns: contact fields + aggregates)

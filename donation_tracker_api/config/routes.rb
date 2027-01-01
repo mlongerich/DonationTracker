@@ -48,10 +48,17 @@ Rails.application.routes.draw do
 
     # Admin endpoints
     post "admin/import/stripe_payments", to: "admin#import_stripe_payments"
+    get "admin/stripe_pending_charges", to: "admin#stripe_pending_charges"
 
     # Reports endpoints
     get "reports/donations", to: "reports#donations"
   end
+
+  # Stripe donation sync
+  # Webhook sits under /api so nginx's /api location reaches it (no sign-in token).
+  post "/api/webhooks/stripe", to: "webhooks/stripe#create"
+  # Called by the server's scheduler on 127.0.0.1:3001. nginx does not proxy /internal.
+  post "/internal/stripe/sync", to: "internal/stripe_sync#create"
 
   # Defines the root path route ("/")
   # root "posts#index"
