@@ -47,7 +47,7 @@
 # @see TICKET-070 for multi-child sponsorship implementation
 # @see TICKET-071 for project pattern matching
 class StripePaymentImportService
-  SPONSORSHIP_PATTERN = /Monthly Sponsorship Donation for (.+)/i
+  SPONSORSHIP_PATTERN = /Monthly Sponsorship (?:Donation )?for (.+)/i
   GENERAL_PATTERN = /\$\d+ - General Monthly Donation/i
   CAMPAIGN_PATTERN = /Donation for Campaign (\d+)/i
   EMAIL_PATTERN = /\A[\w+\-.]+@[a-z\d\-]+(\.[a-z\d\-]+)*\.[a-z]+\z/i

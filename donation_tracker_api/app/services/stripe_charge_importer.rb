@@ -7,15 +7,16 @@ require "zlib"
 # Rules (the same ones used when entering donations by hand):
 # - Only successful charges are stored. Failed and fully refunded charges are ignored.
 # - Donors are matched by Stripe customer ID (through earlier donations) or by
-#   email. A new donor is created from Stripe's name and email, and flagged.
+#   email. A new donor is created from Stripe's details and flagged. Without
+#   an email they get the same placeholder as in the donor form.
 # - A charge that paid an invoice is split by the invoice's lines, so a donor
 #   with one subscription per child gets one donation per child per charge.
 # - Sponsorship lines map to a child by metadata child_id, then by the plan name
 #   "Monthly Sponsorship Donation for <child>" or "Monthly Sponsorship for
-#   <child>". A new child is created and flagged, unless the name is close to
-#   an existing child's.
-# - One-off charges, invoice items outside a subscription, and the general and
-#   Hope House plans go to General Donation.
+#   <child>". A new child is created and flagged.
+# - The Hope House plan goes to its own project.
+# - One-off charges, invoice items outside a subscription, and the general plan
+#   go to General Donation.
 # - A donation already entered by hand (same donor, amount, child or project,
 #   payment method Stripe, date within 2 days, no Stripe charge ID) gets the
 #   Stripe IDs copied onto it instead of a duplicate. One saved without a
@@ -39,19 +40,16 @@ require "zlib"
 class StripeChargeImporter
   Result = Struct.new(:status, :donations, :reason, keyword_init: true)
   Allocation = Struct.new(:amount, :child, :new_child, :project, :subscription_id, keyword_init: true) do
-    def sponsorship?
-      child.present? || new_child.present?
-    end
-
-    def child_name
-      (child || new_child).name
+    def purpose
+      (child || new_child)&.name || project.title
     end
   end
 
   class PendingError < StandardError; end
 
-  SPONSORSHIP_PATTERN = /Monthly Sponsorship (?:Donation )?for (.+)/i
-  GENERAL_PATTERN = /General Monthly Donation|Hope House Monthly Donation/i
+  SPONSORSHIP_PATTERN = StripePaymentImportService::SPONSORSHIP_PATTERN
+  GENERAL_PATTERN = /General Monthly Donation/i
+  HOPE_HOUSE_PLAN = "Hope House Monthly Donation"
   CAMPAIGN_PATTERN = StripePaymentImportService::CAMPAIGN_PATTERN
   HAND_ENTRY_DATE_WINDOW = 2
   IMPORT_LOCK_KEY = Zlib.crc32("stripe_charge_import")
@@ -84,7 +82,7 @@ class StripeChargeImporter
   def build_plan
     raise PendingError, "Charged in #{charge[:currency].to_s.upcase}, not USD" unless charge[:currency].to_s.casecmp?("usd")
 
-    donor_matcher.ensure_creatable! unless donor_matcher.find
+    donor_matcher.find # reads the customer from Stripe now, outside the lock
     invoice = gateway.invoice_for_charge(charge)
     { invoice: invoice, allocations: allocations_for(invoice) }
   end
@@ -172,17 +170,17 @@ class StripeChargeImporter
     )
   end
 
-  # A sponsorship payment typed in as a general donation would be counted twice.
+  # A sponsorship or project payment typed in as a general donation would be counted twice.
   def refuse_misfiled_hand_entry(donor, allocation, used_ids)
-    return unless allocation.sponsorship?
+    return if allocation.project == general_donation_project
 
     misfiled = hand_entries(allocation.amount)
       .where(donor_id: donor.id, sponsorship_id: nil, project_id: hand_entry_project_ids(general_donation_project))
       .where.not(id: used_ids)
     return unless misfiled.exists?
 
-    raise PendingError, "Already entered by hand as a general donation, but the plan is for #{allocation.child_name}. " \
-                        "Move that donation to the child"
+    raise PendingError, "Already entered by hand as a general donation, but the plan is for #{allocation.purpose}. " \
+                        "Move that donation there"
   end
 
   # The app shows a donation without a project as General Donation, and most
@@ -209,7 +207,8 @@ class StripeChargeImporter
 
   def donor_matcher
     @donor_matcher ||= StripeDonorMatcher.new(
-      charge_id: charge[:id], customer_id: customer_id, name: donor_name, email: donor_email
+      charge_id: charge[:id], customer_id: customer_id,
+      attributes: { name: donor_name, email: donor_email, phone: donor_phone, **donor_address }
     )
   end
 
@@ -250,6 +249,22 @@ class StripeChargeImporter
 
   def donor_name
     charge.dig(:billing_details, :name).presence || customer&.dig(:name)
+  end
+
+  def donor_phone
+    customer&.dig(:phone).presence || charge.dig(:billing_details, :phone)
+  end
+
+  def donor_address
+    address = charge.dig(:billing_details, :address) || {}
+    {
+      address_line1: address[:line1],
+      address_line2: address[:line2],
+      city: address[:city],
+      state: address[:state],
+      zip_code: address[:postal_code],
+      country: address[:country]
+    }
   end
 
   def charge_date
@@ -299,6 +314,8 @@ class StripeChargeImporter
   def assign_from_label(allocation, label, from_subscription)
     if (match = label.to_s.match(SPONSORSHIP_PATTERN))
       assign_child(allocation, match[1])
+    elsif label.to_s.strip.casecmp?(HOPE_HOUSE_PLAN)
+      allocation.project = hope_house_project
     elsif label.to_s.match?(GENERAL_PATTERN) || !from_subscription
       allocation.project = general_donation_project
     elsif (match = label.to_s.match(CAMPAIGN_PATTERN))
@@ -342,6 +359,10 @@ class StripeChargeImporter
       project.project_type = :general
       project.system = true
     end
+  end
+
+  def hope_house_project
+    Project.find_or_create_by!(title: HOPE_HOUSE_PLAN) { |project| project.project_type = :general }
   end
 
   # Invoice lines are list prices. With one line, the charge amount is what

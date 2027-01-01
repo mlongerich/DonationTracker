@@ -17,9 +17,15 @@ class StripeReviewFlagPresenter < BasePresenter
       record_type: object.record_type,
       record_id: object.record_id,
       record_name: record.name,
-      record_email: record.try(:email),
+      record_email: displayable_email(record),
       reason: object.reason,
       created_at: object.created_at
     }
+  end
+
+  private
+
+  def displayable_email(record)
+    DonorPresenter.new(record).as_json[:displayable_email] if record.is_a?(Donor)
   end
 end

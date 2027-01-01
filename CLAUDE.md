@@ -354,7 +354,7 @@ end
 
 - `StripeGateway` wraps the read only Stripe calls (API 2025-08-27.basil, invoice found through InvoicePayment) and returns plain hashes
 - `StripeChargeImporter` handles one charge: succeeded only, invoice lines split per child, single payments to General Donation, links hand entered donations (same donor, amount, child or project, date within 2 days, no project counts as General Donation) instead of duplicating, one advisory lock for all imports
-- `StripeDonorMatcher` and `StripeChildMatcher` find or create the record. Anything created gets a `StripeReviewFlag` (`GET` and `DELETE /api/stripe_review_flags`), shown with pending charges in Admin, Pending Review. Names close to an existing child's are never created, they stay pending
+- `StripeDonorMatcher` and `StripeChildMatcher` find or create the record. Anything created gets a `StripeReviewFlag` (`GET` and `DELETE /api/stripe_review_flags`), shown with pending charges in Admin, Pending Review. No email means the donor form's placeholder (`Donor#set_defaults`). "X and Y" is one child with both names. Hope House Monthly Donation is its own project
 - `StripeChargeImportJob` (async adapter, 1 minute delay, reads the charge fresh from Stripe) is queued by the webhook
 - `StripeDonationSyncService` runs the last 7 days plus every `StripePendingCharge` (backup)
 - Undecidable charges become `StripePendingCharge` rows (`GET /api/admin/stripe_pending_charges`), retried every run

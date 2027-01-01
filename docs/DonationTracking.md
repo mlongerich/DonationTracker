@@ -49,7 +49,8 @@
   - **Daily Sync (backup):** Server cron calls `POST /internal/stripe/sync`, which adds anything missed from the last 7 days
   - **Same Rules as Manual Entry:** Successful charges only, single payments to General Donation, one donation per child per charge from the invoice lines
   - **No Duplicates:** Skips charges already imported and links donations entered by hand (Stripe IDs copied on), including general donations saved without a project
-  - **New Donors and Children:** Created from Stripe automatically and flagged (StripeReviewFlag) until an admin clicks Looks good. Close names are left for the admin to decide
+  - **New Donors and Children:** Created from Stripe automatically and flagged (StripeReviewFlag) until an admin clicks Looks good. Donors without an email get the donor form's placeholder, close child names are noted on the flag, and a plan naming two children gets one child with both names
+  - **Hope House:** The Hope House Monthly Donation plan has its own project
   - **Admin List:** Pending Review shows flagged records and charges that were not imported, with a count on the tab
   - **Manual Entry List:** Charges the sync cannot settle are stored as StripePendingCharge with a reason and retried every run
   - **Keys:** STRIPE_API_KEY (restricted, read only), STRIPE_WEBHOOK_SECRET, STRIPE_SYNC_TOKEN

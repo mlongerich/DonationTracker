@@ -48,13 +48,15 @@ These are the same rules used when entering donations by hand.
 
 - Only successful charges are stored. Failed charges and fully refunded charges are left out.
 - Donors are matched by Stripe customer ID (through their earlier donations) or by email, ignoring case. Merged donors follow the merge to the donor they were merged into.
-- A new donor is created from Stripe's name and email, and flagged for review. If an active donor has the same name, the flag names them as a possible duplicate. Without an email in Stripe, no donor is created and the charge waits.
+- A new donor is created from Stripe's name, email, phone and address, and flagged for review. If an active donor has the same name, the flag names them as a possible duplicate.
+- A new donor without an email gets the same @mailinator.com placeholder as in the donor form, built from the phone, then the address, then the name. A donor who already has that placeholder is reused.
 - A charge that paid an invoice is split by the invoice's lines. A donor with one subscription per child gets one donation per child per charge, even though the Stripe export repeats each charge once per subscription.
 - A sponsorship line maps to a child by metadata child_id first, then by the plan name "Monthly Sponsorship Donation for <child>" or "Monthly Sponsorship for <child>".
-- A child who is not in the tracker is created and flagged for review. When the name is close to an existing child's (Bundit and Buntita, for example), nothing is created and the charge waits, because it could be a typo.
+- A child who is not in the tracker is created and flagged for review. When the name is close to an existing child's (Bundit and Buntita, for example), the flag says so in case it was a typo.
+- A plan that names two children is one sponsorship, so it gets one child with both names, such as "Sarud and Saran".
 - When a charge has to wait for any reason, no donor or child is created for it.
 - The donation is created through the Donation model with child_id, so the app's own sponsorship flow runs and creates the sponsorship and its project as the form does.
-- Single payments without a plan, and invoice items outside a subscription, go to General Donation. So do the "General Monthly Donation" and "Hope House Monthly Donation" plans.
+- Single payments without a plan, and invoice items outside a subscription, go to General Donation. So does the "General Monthly Donation" plan. The "Hope House Monthly Donation" plan has its own project with that name.
 - Amounts are the gross charge in cents, and the date is the charge's UTC date.
 
 ---
@@ -65,13 +67,13 @@ These are the same rules used when entering donations by hand.
 - A charge that already has a donation is skipped, so overlapping runs and webhook retries are safe.
 - Imports take turns under one Postgres advisory lock, so the webhook and the cron job cannot both add the same charge or create the same donor at the same moment.
 - Donations entered by hand since February 2026 have no Stripe IDs. Before creating a donation, the importer looks for one with the same donor, amount, child or project and payment method Stripe, dated within 2 days and with no charge ID. When it finds one, it copies the Stripe IDs onto it and adds nothing. A donation saved without a project counts as General Donation, because that is how the app shows it.
-- A sponsorship payment that was entered by hand as a general donation waits for an admin to move it, so it is not counted twice. The same goes for a payment entered by hand for a donor with the same name but another email.
+- A sponsorship or Hope House payment that was entered by hand as a general donation waits for an admin to move it, so it is not counted twice. The same goes for a payment entered by hand for a donor with the same name but another email.
 
 ---
 
 ## Charges left for manual entry
 
-When the rules cannot settle a charge, the importer stores a StripePendingCharge with the reason. Typical reasons are a new donor without an email, a child's name close to an existing one, a plan that names two children, a plan name the sync does not recognize, invoice lines that do not add up to the charge, or a currency other than USD.
+When the rules cannot settle a charge, the importer stores a StripePendingCharge with the reason. Typical reasons are a payment that looks already entered by hand in another place, a plan name the sync does not recognize, invoice lines that do not add up to the charge, or a currency other than USD.
 
 - `GET /api/admin/stripe_pending_charges` lists them, newest first, for signed in admins.
 - Each sync run also reports how many are pending.

@@ -23,6 +23,13 @@ RSpec.describe "Api::StripeReviewFlags", type: :request do
     end
   end
 
+  it "hides a donor's placeholder email, as the rest of the app does" do
+    flag.update!(record: create(:donor, email: "WalkIn@mailinator.com"))
+    get "/api/stripe_review_flags"
+
+    expect(response.parsed_body["stripe_review_flags"].first["record_email"]).to be_nil
+  end
+
   describe "DELETE /api/stripe_review_flags/:id" do
     it "clears the flag" do
       expect { delete "/api/stripe_review_flags/#{flag.id}" }.to change(StripeReviewFlag, :count).by(-1)

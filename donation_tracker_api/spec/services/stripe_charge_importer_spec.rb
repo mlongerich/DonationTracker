@@ -284,10 +284,47 @@ RSpec.describe StripeChargeImporter do
       expect { import(charge.merge(id: "ch_new_donor_2", customer: "cus_other")) }.not_to change(Donor, :count)
     end
 
-    it "leaves the charge pending when Stripe has no email for the donor" do
-      result = import(charge.merge(billing_details: { email: nil, name: "Walk In" }))
+    def no_email(**details)
+      charge.merge(billing_details: { email: nil, name: "Walk In", **details })
+    end
 
-      expect(result.reason).to eq("New donor without an email in Stripe. Add the donor with the form, then enter this donation by hand")
+    it "gives a donor without an email the app's placeholder from their name" do
+      import(no_email)
+
+      expect(Donor.last.email).to eq("WalkIn@mailinator.com")
+    end
+
+    it "builds the placeholder from the phone number when there is one" do
+      import(no_email(phone: "+1 555 123 4567"))
+
+      expect(Donor.last.email).to eq("anonymous-15551234567@mailinator.com")
+    end
+
+    it "calls a donor without a name or email Anonymous" do
+      import(no_email(name: nil))
+
+      expect(Donor.last.slice(:name, :email)).to eq("name" => "Anonymous", "email" => "Anonymous@mailinator.com")
+    end
+
+    it "reuses the donor who already has that placeholder" do
+      existing = create(:donor, name: "Walk In", email: "WalkIn@mailinator.com")
+      import(no_email)
+
+      expect(Donation.last.donor).to eq(existing)
+    end
+
+    it "stores the phone and address Stripe has" do
+      import(charge.merge(billing_details: { email: "new@example.com", name: "Jane", phone: nil,
+                                             address: { line1: "1 Main St", city: "Albany", state: "NY", postal_code: "12207", country: "US" } }))
+
+      expect(Donor.last.slice(:address_line1, :city, :state, :zip_code, :country))
+        .to eq("address_line1" => "1 Main St", "city" => "Albany", "state" => "NY", "zip_code" => "12207", "country" => "US")
+    end
+
+    it "drops a zip code the app would reject instead of refusing the donor" do
+      import(charge.merge(billing_details: { email: "new@example.com", name: "Jane", address: { postal_code: "nope", country: "US" } }))
+
+      expect(Donor.last.zip_code).to be_nil
     end
 
     it "leaves the charge pending when the donor can't be saved" do
@@ -340,11 +377,18 @@ RSpec.describe StripeChargeImporter do
       expect(Donation.last.sponsorship.child).to eq(bundit)
     end
 
-    it "does not create a child whose name is close to an existing one" do
+    it "creates a child whose name is close to an existing one" do
       create(:child, name: "Somchay")
+      import_plan("Monthly Sponsorship Donation for Somchai")
 
-      expect(import_plan("Monthly Sponsorship Donation for Somchai").reason)
-        .to eq("Somchai isn't a child in the tracker, but the name is close to Somchay. Add the child with the form if they are different")
+      expect(Donation.last.sponsorship.child.name).to eq("Somchai")
+    end
+
+    it "says which name is close, in case it was a typo" do
+      create(:child, name: "Somchay")
+      import_plan("Monthly Sponsorship Donation for Somchai")
+
+      expect(StripeReviewFlag.last.reason).to eq("New child from Stripe. The name is close to Somchay")
     end
 
     it "imports an exact match even when another name is close" do
@@ -355,9 +399,17 @@ RSpec.describe StripeChargeImporter do
       expect(Donation.last.sponsorship.child).to eq(bundit)
     end
 
-    it "leaves a plan that names two children" do
-      expect(import_plan("Monthly sponsorship for Sarud and Saran").reason)
-        .to eq("Plan names more than one child (Sarud, Saran)")
+    it "creates one child with both names when the plan names two" do
+      import_plan("Monthly sponsorship for Sarud and Saran")
+
+      expect(Donation.last.sponsorship.child.name).to eq("Sarud and Saran")
+    end
+
+    it "writes both names the same way however the plan separates them" do
+      both = create(:child, name: "Sarud and Saran")
+      import_plan("Monthly Sponsorship Donation for Sarud,Monthly Sponsorship Donation for Saran")
+
+      expect(Donation.last.sponsorship.child).to eq(both)
     end
 
     it "does not split a name that contains the letters and" do
@@ -370,7 +422,7 @@ RSpec.describe StripeChargeImporter do
       create(:donation, :stripe, donor: donor, project: nil, amount: 10_000, date: Date.new(2026, 12, 4))
 
       expect(import_plan("Monthly Sponsorship Donation for Somchai").reason)
-        .to eq("Already entered by hand as a general donation, but the plan is for Somchai. Move that donation to the child")
+        .to eq("Already entered by hand as a general donation, but the plan is for Somchai. Move that donation there")
     end
 
     it "does not create the child when the donation is left pending" do
@@ -381,13 +433,24 @@ RSpec.describe StripeChargeImporter do
   end
 
   describe "Hope House plan" do
-    it "goes to General Donation, as it does when entered by hand" do
-      charge = stripe_charge(id: "ch_hope", amount: 2_500, created: created)
+    let(:charge) { stripe_charge(id: "ch_hope", amount: 2_500, created: created) }
+
+    before do
       gateway.prices["price_hope"] = { nickname: "Hope House Monthly Donation", metadata: {} }
       gateway.add_charge(charge, invoice: stripe_invoice(id: "in_hope", lines: [ stripe_line(amount: 2_500, price: "price_hope") ]))
+    end
+
+    it "goes to its own project" do
       import(charge)
 
-      expect(Donation.last.project).to eq(general)
+      expect(Donation.last.project.slice(:title, :project_type))
+        .to eq("title" => "Hope House Monthly Donation", "project_type" => "general")
+    end
+
+    it "does not double count a payment entered by hand as a general donation" do
+      create(:donation, :stripe, donor: donor, project: nil, amount: 2_500, date: Date.new(2026, 12, 4))
+
+      expect(import(charge).reason).to start_with("Already entered by hand as a general donation, but the plan is for Hope House Monthly Donation")
     end
   end
 

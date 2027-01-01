@@ -3,8 +3,8 @@
 # A successful Stripe charge that the automatic sync could not add as a donation.
 #
 # The sync leaves a charge here when it cannot decide safely, for example:
-# - the donor is new and Stripe has no email for them
-# - the plan names a child whose name is close to an existing child's
+# - the payment looks already entered by hand in another place
+# - the charge is not in USD
 # - the plan label is not one the sync recognizes
 #
 # Every sync run retries these charges. When an admin enters the donation by
