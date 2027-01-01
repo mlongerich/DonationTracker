@@ -13,7 +13,7 @@ NC='\033[0m' # No Color
 
 # Configuration
 DRY_RUN=false
-BACKUP_DIR="/var/backups/donation-tracker"
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/donation-tracker}"
 COMPOSE_FILE="docker-compose.prod.yml"
 GIT_HASH=$(git rev-parse --short HEAD)
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
@@ -79,34 +79,40 @@ backup_database() {
   fi
 
   # Create backup directory if it doesn't exist
-  mkdir -p "$BACKUP_DIR"
+  if ! mkdir -p "$BACKUP_DIR"; then
+    log_error "Cannot create $BACKUP_DIR. Set BACKUP_DIR to a folder you can write to."
+    exit 1
+  fi
 
-  # Backup database
+  # --clean lets a restore replace the tables that already exist
   local backup_file="${BACKUP_DIR}/db_backup_${TIMESTAMP}.sql"
 
-  if docker compose -f "$COMPOSE_FILE" exec -T db pg_dump -U donation_tracker donation_tracker_production > "$backup_file" 2>/dev/null; then
+  if docker compose -f "$COMPOSE_FILE" exec -T postgres pg_dump --clean --if-exists -U donation_tracker donation_tracker_production > "$backup_file"; then
     log_info "✓ Database backed up to: $backup_file"
 
     # Keep only last 5 backups
     ls -t ${BACKUP_DIR}/db_backup_*.sql | tail -n +6 | xargs -r rm
     log_info "Cleaned up old backups (keeping last 5)"
   else
+    rm -f "$backup_file"
     log_error "Failed to backup database"
     exit 1
   fi
 }
 
+# Prints only "true" or "false" on stdout, because main captures it.
+# Messages for the user go to stderr.
 check_migrations() {
-  log_step "Checking for pending migrations"
+  log_step "Checking for pending migrations" >&2
 
   local migrations_exist=false
 
   # Check if there are new migration files
   if git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -q "donation_tracker_api/db/migrate/"; then
     migrations_exist=true
-    log_info "New migrations detected"
+    log_info "New migrations detected" >&2
   else
-    log_info "No new migrations"
+    log_info "No new migrations" >&2
   fi
 
   echo "$migrations_exist"
@@ -155,13 +161,11 @@ start_api_container() {
     return 0
   fi
 
-  if docker compose -f "$COMPOSE_FILE" up -d api; then
-    log_info "✓ API container started"
-
-    # Wait for container to be ready
-    sleep 5
+  # Rails can take close to a minute to boot, so wait for the health check
+  if docker compose -f "$COMPOSE_FILE" up -d --wait --wait-timeout 180 api; then
+    log_info "✓ API container started and healthy"
   else
-    log_error "Failed to start API container"
+    log_error "API container failed to start or become healthy - consider rollback"
     exit 1
   fi
 }

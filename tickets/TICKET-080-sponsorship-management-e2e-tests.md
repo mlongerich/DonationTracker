@@ -119,6 +119,13 @@ As a developer, I want comprehensive E2E tests for sponsorship management action
   - Type child name in search
   - Verify only matching sponsorships shown
 
+### Technical constraints (updated post-TICKET-055 and TICKET-140)
+
+- **Database cleanup**: Use `cy.cleanDb()` — the old `cy.request('DELETE', .../api/test/cleanup')` endpoint was deleted in TICKET-140. All other E2E tests already use `cy.cleanDb()`.
+- **TICKET-055 is now complete**: Confirmed API contracts — `DELETE /api/sponsorships/:id` (hard-delete, 422 if has donations), `PUT /api/sponsorships/:id/end` (optional `end_date`, defaults today), `PATCH /api/sponsorships/:id/reactivate` (422 if active), `PUT /api/sponsorships/:id` (monthly_amount + start_date only).
+- **donations_count** field is present on all sponsorship responses — drives button rendering. No need to infer from related records.
+- **EndSponsorshipDialog** uses MUI DatePicker with `maxDate=today`. The confirm button label is "End Sponsorship".
+
 ### Technical Approach
 
 #### Test File Structure
@@ -126,7 +133,7 @@ As a developer, I want comprehensive E2E tests for sponsorship management action
 // cypress/e2e/sponsorship-management.cy.ts
 describe('Sponsorship Management - Actions & Filtering', () => {
   beforeEach(() => {
-    cy.request('DELETE', 'http://localhost:3001/api/test/cleanup');
+    cy.cleanDb();
     cy.visit('/sponsorships');
   });
 

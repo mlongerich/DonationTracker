@@ -71,6 +71,20 @@ pytest tests/ -q --tb=no  # adapt path/command to project
 
 ---
 
+## Step 3b – Pre-ticket refactor check (before writing any code)
+
+After the ticket is written and before the first implementation commit, run the check in `docs/code-style.md §Pre-ticket refactor check`:
+
+1. Read every file the ticket will touch.
+2. Check each against the smell list in `docs/code-style.md §Code smells to watch for`.
+3. If a smell would be made worse by the ticket's code: create a `refactor:` commit first. Keep it strictly non-functional.
+4. Log the outcome in the ticket's Implementation notes section.
+5. Log any refactor commit in `docs/code-style.md §Refactoring log`.
+
+This step is skipped when the ticket is being *written* — it runs when implementation is about to begin.
+
+---
+
 ## Step 4 – Fill every section
 
 Fill ALL sections of the template. No `{{placeholder}}` text may remain in the output file.
@@ -147,10 +161,23 @@ After writing the ticket:
 
 ---
 
+## Step 7 – Completing a ticket
+
+When all post-ticket check items are ticked:
+1. Move the ticket file to `tickets/completed/` (use `git mv`).
+2. Update `tickets/README.md`:
+   - Add entry to the ✅ Completed Tickets section with completion date.
+   - Remove the entry from the relevant planned/in-progress section.
+   - Update the link path to `completed/TICKET-XXX-name.md`.
+   - Update Quick Stats (Completed +1, Planned -1).
+3. Commit as part of the completion commit or as a follow-up docs commit.
+
+---
+
 ## Invariants
 
 - **What, not how.** Tickets describe what must be delivered and what constraints apply. They do not prescribe how the developer writes the code. No code samples, no pseudocode, no function signatures, no implementation steps. The developer reads the acceptance criteria, the constraints, and the codebase — then decides how to write it. If a ticket tells a developer which lines to write, it is wrong.
-- **Just-in-time only.** A full ticket is written only when that ticket is about to be implemented — meaning the previous ticket in the epic is complete and Michael has confirmed to proceed. If asked to write tickets for future work in bulk, write stubs (title + one-liner) only and stop. Full detail comes from reading the actual codebase at implementation time, not from speculation.
+- **Just-in-time only (new work).** A full ticket is written only when that ticket is about to be implemented — meaning the previous ticket in the epic is complete and Michael has confirmed to proceed. If asked to write tickets for future work in bulk, write stubs (title + one-liner) only and stop. Full detail comes from reading the actual codebase at implementation time, not from speculation. **Never reduce an existing detailed ticket file to a stub** — if a file already exists with content, leave it as-is and refine it to the current template when the ticket activates.
 - Template read in Step 1 is non-negotiable. If `templates/ticket.md` cannot be read, stop and report.
 - Codebase read (Step 3) happens before filling technical sections. No section may be filled from memory alone.
 - The post-ticket check is always the last section – copy it verbatim, leave all boxes unchecked.

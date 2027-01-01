@@ -16,7 +16,20 @@ export interface UseSponsorshipsReturn {
   error: string | null;
   paginationMeta: PaginationMeta | null;
   fetchSponsorships: (options?: UseSponsorshipsOptions) => Promise<void>;
-  endSponsorship: (id: number) => Promise<{ success: boolean; error?: string }>;
+  deleteSponsorship: (
+    id: number
+  ) => Promise<{ success: boolean; error?: string }>;
+  endSponsorship: (
+    id: number,
+    endDate?: string
+  ) => Promise<{ success: boolean; error?: string }>;
+  reactivateSponsorship: (
+    id: number
+  ) => Promise<{ success: boolean; error?: string }>;
+  updateSponsorship: (
+    id: number,
+    data: { monthly_amount?: number; start_date?: string }
+  ) => Promise<{ success: boolean; error?: string }>;
 }
 
 export const useSponsorships = (): UseSponsorshipsReturn => {
@@ -68,9 +81,22 @@ export const useSponsorships = (): UseSponsorshipsReturn => {
     []
   );
 
-  const endSponsorship = useCallback(async (id: number) => {
+  const deleteSponsorship = useCallback(async (id: number) => {
     try {
       await apiClient.delete(`/api/sponsorships/${id}`);
+      return { success: true };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err.response?.data?.error || 'Failed to delete sponsorship',
+      };
+    }
+  }, []);
+
+  const endSponsorship = useCallback(async (id: number, endDate?: string) => {
+    try {
+      const params = endDate ? { end_date: endDate } : {};
+      await apiClient.put(`/api/sponsorships/${id}/end`, params);
       return { success: true };
     } catch (err: any) {
       return {
@@ -80,12 +106,45 @@ export const useSponsorships = (): UseSponsorshipsReturn => {
     }
   }, []);
 
+  const reactivateSponsorship = useCallback(async (id: number) => {
+    try {
+      await apiClient.patch(`/api/sponsorships/${id}/reactivate`);
+      return { success: true };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err.response?.data?.error || 'Failed to reactivate sponsorship',
+      };
+    }
+  }, []);
+
+  const updateSponsorship = useCallback(
+    async (
+      id: number,
+      data: { monthly_amount?: number; start_date?: string }
+    ) => {
+      try {
+        await apiClient.put(`/api/sponsorships/${id}`, { sponsorship: data });
+        return { success: true };
+      } catch (err: any) {
+        return {
+          success: false,
+          error: err.response?.data?.error || 'Failed to update sponsorship',
+        };
+      }
+    },
+    []
+  );
+
   return {
     sponsorships,
     loading,
     error,
     paginationMeta,
     fetchSponsorships,
+    deleteSponsorship,
     endSponsorship,
+    reactivateSponsorship,
+    updateSponsorship,
   };
 };

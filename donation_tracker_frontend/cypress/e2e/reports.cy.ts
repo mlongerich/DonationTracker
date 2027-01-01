@@ -7,6 +7,10 @@ describe('Donation Reports', () => {
     // Intercept reports API calls
     cy.intercept('GET', '/api/reports/donations*').as('getReport');
 
+    // The report defaults to January 1 through today, and test donations use fixed 2026 dates.
+    // Freeze the browser date (timers still run) so the default range always includes them.
+    cy.clock(new Date(2026, 5, 15), ['Date']);
+
     cy.visit('/reports');
     cy.contains('Donation Reports').should('be.visible');
   });

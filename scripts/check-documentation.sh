@@ -8,8 +8,8 @@ if [ "$SKIP_DOC_CHECK" = "1" ]; then
 fi
 
 # Allow bypassing with commit message tag
-COMMIT_MSG=$(git log --format=%B -n 1 2>/dev/null || cat .git/COMMIT_EDITMSG 2>/dev/null || echo "")
-if echo "$COMMIT_MSG" | grep -q "\[skip-docs\]"; then
+COMMIT_MSG=$(cat .git/COMMIT_EDITMSG 2>/dev/null || echo "")
+if echo "$COMMIT_MSG" | grep -qi "\[skip-docs\]"; then
   echo "⏭️  Documentation check skipped ([skip-docs] tag in commit message)"
   exit 0
 fi

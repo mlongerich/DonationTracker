@@ -1,5 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import SponsorshipsPage from './SponsorshipsPage';
 import apiClient from '../api/client';
 
@@ -8,6 +10,8 @@ jest.mock('../api/client', () => ({
   default: {
     get: jest.fn(),
     post: jest.fn(),
+    put: jest.fn(),
+    patch: jest.fn(),
     delete: jest.fn(),
   },
 }));
@@ -73,7 +77,7 @@ describe('SponsorshipsPage', () => {
     expect(screen.getByText('Alice')).toBeInTheDocument();
   });
 
-  it('ends a sponsorship', async () => {
+  it('ends a sponsorship via dialog', async () => {
     const user = userEvent.setup();
     mockedApiClient.get.mockResolvedValue({
       data: {
@@ -82,27 +86,38 @@ describe('SponsorshipsPage', () => {
             id: 1,
             donor_name: 'John Doe',
             child_name: 'Alice',
-            monthly_amount: 50,
+            monthly_amount: 5000,
             active: true,
+            donations_count: 2,
           },
         ],
         meta: { total_count: 1, total_pages: 1, current_page: 1, per_page: 25 },
       },
     });
-    mockedApiClient.delete.mockResolvedValue({ data: {} });
+    mockedApiClient.put.mockResolvedValue({ data: {} });
 
-    render(<SponsorshipsPage />);
+    render(
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <SponsorshipsPage />
+      </LocalizationProvider>
+    );
 
     await waitFor(() => {
       expect(screen.getByText('John Doe')).toBeInTheDocument();
     });
 
-    const endButton = screen.getByRole('button', { name: /end/i });
+    const endButton = screen.getByRole('button', { name: /^end$/i });
     await user.click(endButton);
 
+    const confirmButton = await screen.findByRole('button', {
+      name: /end sponsorship/i,
+    });
+    await user.click(confirmButton);
+
     await waitFor(() => {
-      expect(mockedApiClient.delete).toHaveBeenCalledWith(
-        '/api/sponsorships/1'
+      expect(mockedApiClient.put).toHaveBeenCalledWith(
+        '/api/sponsorships/1/end',
+        expect.objectContaining({ end_date: expect.any(String) })
       );
     });
   });

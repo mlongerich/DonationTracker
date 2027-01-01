@@ -103,5 +103,4 @@ class Api::DonorsController < ApplicationController
       filename: "donors_export_#{Date.today.strftime('%Y%m%d')}.csv",
       type: "text/csv"
   end
-
 end

@@ -30,7 +30,7 @@
 
 ## Backend
 
-**Framework:** Rails 8.0.2
+**Framework:** Rails 8.1.4
 **Language:** Ruby 3.4.2
 **API Mode:** JSON API only (no views)
 **Database:** PostgreSQL 15

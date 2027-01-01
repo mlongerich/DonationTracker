@@ -126,5 +126,17 @@ RSpec.describe "Authentication", type: :request do
       expect(user_data["email"]).to eq("admin@projectsforasia.com")
       expect(user_data["name"]).to eq("Admin User")
     end
+
+    it "returns not found in production so no token is issued" do
+      User.find_or_create_by!(provider: "google_oauth2", uid: "admin_test_uid") do |u|
+        u.email = "admin@projectsforasia.com"
+        u.name = "Admin User"
+      end
+      allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new("production"))
+
+      get "/auth/dev_login"
+
+      expect(response).to have_http_status(:not_found)
+    end
   end
 end

@@ -68,22 +68,25 @@ Tickets and epics describe **what** must be delivered and the constraints that a
 
 ### Just-in-time rule (non-negotiable)
 
-**Epics and tickets are written at full detail only when they are about to be worked on. Future work gets stubs only.**
+**New epics and tickets are written at full detail only when they are about to be worked on. Newly created future work gets stubs only.**
 
-- **Future epic (not the next active one):** stub only — title, one-sentence goal, status, depends-on, unblocks. No sections, no ticket table, no architecture decisions.
+- **New future epic (not the next active one):** stub only — title, one-sentence goal, status, depends-on, unblocks. No sections, no ticket table, no architecture decisions.
 - **Active epic (the one starting now):** full template via `/epic`, reading current codebase first.
-- **Future ticket (in the active epic):** one row in the epic's ticket table — scope + test signal. No ticket file.
+- **New future ticket (in the active epic):** one row in the epic's ticket table — scope + test signal. No ticket file.
 - **Next ticket (about to be implemented):** full template via `/ticket`, reading current codebase first.
 
-**Why:** Business rules, codebase patterns, and dependencies change between planning and implementation. A fully written ticket from weeks ago is usually wrong in some detail and wastes tokens to rewrite. Write it right once, just before it is needed.
+**Existing files are never reduced to stubs.** If a ticket or epic file already exists with detail, leave it as-is. When that work becomes active, use `/epic` or `/ticket` to refine it to the current template — reading the codebase first. Never delete existing content to enforce the stub rule.
+
+**Why:** Business rules, codebase patterns, and dependencies change between planning and implementation. A fully written ticket from weeks ago is usually wrong in some detail and wastes tokens to rewrite. Write it right once, just before it is needed. But existing detail is better than nothing — preserve it until refinement time.
 
 ### Workflow
 
 1. **New idea during work?** → Add to docs/BACKLOG.md, run `/compact`
 2. **Starting a new epic?** → Activate via `/epic`, read current codebase, fill full template. Stubs for future epics only.
 3. **Starting a new ticket?** → Activate via `/ticket`, read current codebase, fill full template. Do not pre-write future tickets.
-4. **Implementing?** → Follow TDD workflow
-5. **Done?** → Update ticket, commit with ticket reference
+4. **Before first line of code?** → Run pre-ticket refactor check (`docs/code-style.md §Pre-ticket refactor check`). Refactor commit first if needed, then implement.
+5. **Implementing?** → Follow TDD workflow
+6. **Done?** → Complete post-ticket checks, move ticket file to `tickets/completed/`, update `tickets/README.md` (add to completed list, remove from planned section, update link path, update stats)
 
 ### Ticket Template
 
@@ -658,7 +661,14 @@ const DonationList = ({ donations, onFilterChange }) => {
 - ChildList - Pure presentation
 - DonorList - Pure presentation
 - ProjectList - Pure presentation
-- SponsorshipList - Pure presentation
+- SponsorshipList - Pure presentation (conditional action buttons: Delete/End/Reactivate based on `active` + `donations_count`)
+
+**SponsorshipList Action Button Logic (TICKET-055):**
+- `active && donations_count === 0` → Delete (`color="error"`) + confirmation dialog
+- `active && donations_count > 0` → End (`color="warning"`) + EndSponsorshipDialog (DatePicker)
+- `!active` → Reactivate (`color="success"`) + direct API call
+- Edit button always visible
+- `donations_count` comes from presenter field, not inline controller logic
 
 **Filter Pattern:**
 - Filters in separate component (e.g., DonationFilters)
@@ -904,7 +914,7 @@ bash scripts/test-backend.sh spec/models/donation_spec.rb
 bash scripts/test-backend.sh spec/models/donation_spec.rb:227
 ```
 
-**IMPORTANT:** Always use `scripts/test-backend.sh` to ensure `RAILS_ENV=test` is set. Running `docker-compose exec api bundle exec rspec` directly will use development environment and pollute your development database.
+**IMPORTANT:** Always use `scripts/test-backend.sh` because it sets both `RAILS_ENV=test` and a test `DATABASE_URL`. The api container points `DATABASE_URL` at the development database, which overrides `database.yml`, and specs truncate every table. `spec/rails_helper.rb` aborts if the database name does not end in `_test`.
 
 **See:** docs/project/tech-stack.md for complete command reference including:
 - Backend commands (rails console, rubocop, reek, rubycritic)
@@ -919,6 +929,10 @@ bash scripts/deploy.sh --dry-run           # Preview deployment
 bash scripts/deploy.sh                     # Deploy (prompts for confirmation)
 bash scripts/deploy.sh --force-backend     # Force backend deployment
 bash scripts/deploy.sh --force-frontend    # Force frontend deployment
+BACKUP_DIR=~/backups bash scripts/deploy.sh  # Deploy as a user who cannot write to /var/backups
+
+# Test the deploy and rollback scripts (uses a fake docker command)
+bash scripts/test-deploy-scripts.sh
 
 # Health checks
 bash scripts/health-check.sh full          # Full system check
@@ -1021,6 +1035,6 @@ bash scripts/rollback.sh frontend          # Rollback frontend
 ---
 
 *This document is updated as practices evolve*
-*Last updated: 2026-02-18*
+*Last updated: 2026-12-31*
 *Current: 933 lines (34.5% reduction from 1,425 lines)*
 *Target: 900-1000 lines for optimal Claude Code performance (self-contained essentials with mature pattern library)*

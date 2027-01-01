@@ -8,14 +8,14 @@ updated: 2026-06-24
 
 **Demo signal:** Admin ends a sponsorship, a new Stripe payment creates a fresh one, admin views the monthly grid for that donor showing which months were paid and which were gaps. Timeline also visible from the child page and the sponsorship detail page.
 
-**Status:** In progress (TICKET-055 active)
+**Status:** Not started (TICKET-055 complete as standalone pre-work)
 
 ---
 
 ## Scope
 
 **In:**
-- TICKET-055: reactivate, delete, end with date, edit (manual-only lock) — in progress
+- TICKET-055: reactivate, delete, end with date, edit (manual-only lock) — ✅ complete
 - TICKET-139: show sponsorship projects in Admin Projects tab
 - Monthly timeline view — all three contexts (BL-55):
   - Per sponsorship: 24-month grid on sponsorship detail
@@ -33,7 +33,7 @@ updated: 2026-06-24
 
 | Ticket | Scope | Status |
 |---|---|---|
-| TICKET-055 | Sponsorship actions: reactivate, delete, end, edit | In progress |
+| TICKET-055 | Sponsorship actions: reactivate, delete, end, edit | ✅ Complete |
 | TICKET-139 | Show sponsorship projects in Admin tab | Not started |
 | New | Monthly timeline view: per sponsorship | Not started |
 | New | Monthly timeline view: per child and per donor | Not started |
