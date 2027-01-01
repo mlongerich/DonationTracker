@@ -23,15 +23,16 @@ RSpec.describe StripeDonationSyncService do
   it "reports what it did" do
     gateway.add_charge(stripe_charge(id: "ch_ok", created: 1.day.ago))
     gateway.add_charge(stripe_charge(id: "ch_failed", created: 1.day.ago, status: "failed", paid: false))
-    gateway.add_charge(stripe_charge(id: "ch_new_donor", created: 1.day.ago, email: "new@example.com", customer: "cus_new"))
+    gateway.add_charge(stripe_charge(id: "ch_no_email", created: 1.day.ago, email: nil, customer: "cus_new"))
 
     expect(sync).to eq(checked: 3, imported: 1, linked: 0, already_imported: 0, pending: 1, ignored: 1, errors: [])
   end
 
   it "retries charges left for manual entry after they fall outside the window" do
-    gateway.add_charge(stripe_charge(id: "ch_waiting", created: 20.days.ago, email: "late@example.com", customer: "cus_late"))
+    gateway.add_charge(stripe_charge(id: "ch_waiting", created: 20.days.ago, email: nil, customer: "cus_late"))
     sync(lookback_days: 30)
     create(:donor, email: "late@example.com")
+    gateway.customers["cus_late"] = { id: "cus_late", email: "late@example.com" }
     sync(lookback_days: 7)
 
     expect(Donation.pluck(:stripe_charge_id)).to eq(%w[ch_waiting])

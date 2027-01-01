@@ -44,11 +44,13 @@
   - **donations_count field:** Added to SponsorshipPresenter; drives SponsorshipList button logic
   - **Model method:** has_donations? uses donations.exists? via direct has_many association
   - See tickets/TICKET-055-sponsorship-reactivate-delete-actions.md for full details
-- TICKET-026 - Stripe Donation Sync 🔵 (2026-12-31) **[In Review]**
+- TICKET-026 - Stripe Donation Sync 🔵 (2027-01-01) **[Live]**
   - **Webhook (main path):** `POST /api/webhooks/stripe` checks the signature on `charge.succeeded` and queues an in-process import job for a minute later
   - **Daily Sync (backup):** Server cron calls `POST /internal/stripe/sync`, which adds anything missed from the last 7 days
-  - **Same Rules as Manual Entry:** Successful charges only, existing donors and children only, single payments to General Donation, one donation per child per charge from the invoice lines
+  - **Same Rules as Manual Entry:** Successful charges only, single payments to General Donation, one donation per child per charge from the invoice lines
   - **No Duplicates:** Skips charges already imported and links donations entered by hand (Stripe IDs copied on), including general donations saved without a project
+  - **New Donors and Children:** Created from Stripe automatically and flagged (StripeReviewFlag) until an admin clicks Looks good. Close names are left for the admin to decide
+  - **Admin List:** Pending Review shows flagged records and charges that were not imported, with a count on the tab
   - **Manual Entry List:** Charges the sync cannot settle are stored as StripePendingCharge with a reason and retried every run
   - **Keys:** STRIPE_API_KEY (restricted, read only), STRIPE_WEBHOOK_SECRET, STRIPE_SYNC_TOKEN
   - See docs/stripe-sync.md for the design and deployment steps
