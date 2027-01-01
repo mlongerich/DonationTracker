@@ -31,6 +31,13 @@ RSpec.describe StripePaymentImportService do
         expect(donation.sponsorship.child.name).to eq('Sangwan')
       end
 
+      it 'reads plans worded Monthly Sponsorship for as one child' do
+        row = valid_csv_row.merge('Cust Subscription Data Plan Nickname' => 'Monthly sponsorship for Sarud and Saran')
+        result = described_class.new(row).import
+
+        expect(result[:donations].first.sponsorship.child.name).to eq('Sarud and Saran')
+      end
+
       it 'stores Stripe metadata on donation' do
         result = described_class.new(valid_csv_row).import
         donation = result[:donations].first
