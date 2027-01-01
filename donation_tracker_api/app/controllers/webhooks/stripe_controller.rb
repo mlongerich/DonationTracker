@@ -4,7 +4,9 @@ module Webhooks
   # Receives Stripe webhooks. This is the main way donations reach the
   # tracker, within a couple of minutes of each payment.
   #
-  # Handles charge.succeeded only. Other events are acknowledged and ignored.
+  # Handles charge.succeeded and charge.refunded. Both carry the charge, and the
+  # import reads it fresh from Stripe, so it sees any refund. Other events are
+  # acknowledged and ignored.
   # Every request must carry a valid Stripe signature for STRIPE_WEBHOOK_SECRET.
   #
   # The controller only checks the signature and queues StripeChargeImportJob,
@@ -20,7 +22,7 @@ module Webhooks
   # @see StripeChargeImportJob for the import
   # @see StripeDonationSyncService for the backup path
   class StripeController < ActionController::API
-    HANDLED_EVENTS = %w[charge.succeeded].freeze
+    HANDLED_EVENTS = %w[charge.succeeded charge.refunded].freeze
     IMPORT_DELAY = 1.minute
 
     def create

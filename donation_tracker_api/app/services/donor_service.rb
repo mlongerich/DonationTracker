@@ -104,26 +104,7 @@ class DonorService
   end
 
   def generate_anonymous_email
-    # Priority: phone > address > name
-    # Must match Donor model set_defaults callback logic (TICKET-100)
-    phone = donor_attributes[:phone]
-    address_line1 = donor_attributes[:address_line1]
-    city = donor_attributes[:city]
-    name = donor_attributes[:name]
-
-    if phone.present?
-      sanitized_phone = phone.gsub(/\D/, "")
-      "anonymous-#{sanitized_phone}@mailinator.com"
-    elsif address_line1.present? || city.present?
-      address_parts = [ address_line1, city ].compact.reject(&:blank?)
-      sanitized_address = address_parts.join("-").gsub(/\s+/, "").downcase
-      "anonymous-#{sanitized_address}@mailinator.com"
-    else
-      # Pure anonymous - use name
-      normalized_name = name.blank? ? "Anonymous" : name
-      clean_name = normalized_name.gsub(/\s+/, "")
-      "#{clean_name}@mailinator.com"
-    end
+    PlaceholderEmail.new(**donor_attributes.to_h.symbolize_keys.slice(:name, :phone, :address_line1, :city)).to_s
   end
 
   def find_existing_donor

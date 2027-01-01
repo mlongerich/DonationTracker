@@ -56,6 +56,26 @@ RSpec.describe Donor, type: :model do
     expect(donor.email).to eq("anonymous-123mainst-springfield@mailinator.com")
   end
 
+  it "drops characters an email can't have from the address placeholder" do
+    donor = create(:donor, name: "", email: "", address_line1: "99/1 Moo 2, Soi 5", city: "Chiang Mai")
+    expect(donor.email).to eq("anonymous-99/1moo2soi5-chiangmai@mailinator.com")
+  end
+
+  it "drops characters an email can't have from the name placeholder" do
+    donor = create(:donor, name: "Smith, John (Jr)", email: "")
+    expect(donor.email).to eq("SmithJohnJr@mailinator.com")
+  end
+
+  it "accepts an address written in Thai" do
+    donor = build(:donor, name: "", email: "", address_line1: "ถนนนิมมาน", city: "เชียงใหม่")
+    expect(donor).to be_valid
+  end
+
+  it "gives two Thai names different placeholders" do
+    emails = %w[สมชาย สมหญิง].map { |name| create(:donor, name: name, email: "").email }
+    expect(emails.uniq.size).to eq(2)
+  end
+
   it "prioritizes phone over address when both present and name/email blank" do
     donor = create(:donor, name: "", email: "", phone: "5551234567", address_line1: "123 Main St", city: "Springfield")
     expect(donor.name).to eq("Anonymous")

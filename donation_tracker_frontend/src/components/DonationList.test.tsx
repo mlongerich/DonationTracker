@@ -57,6 +57,40 @@ describe('DonationList', () => {
     expect(amountText).toHaveClass('MuiTypography-subtitle1');
   });
 
+  it('labels a refunded donation', () => {
+    const donations = [
+      {
+        id: 1,
+        amount: '10000',
+        date: '2025-10-15',
+        donor_id: 1,
+        donor_name: 'John Doe',
+        status: 'refunded' as const,
+      },
+    ];
+
+    render(<DonationList donations={donations} />);
+
+    expect(screen.getByText('Refunded')).toBeInTheDocument();
+  });
+
+  it('does not label a donation that was not refunded', () => {
+    const donations = [
+      {
+        id: 1,
+        amount: '10000',
+        date: '2025-10-15',
+        donor_id: 1,
+        donor_name: 'John Doe',
+        status: 'succeeded' as const,
+      },
+    ];
+
+    render(<DonationList donations={donations} />);
+
+    expect(screen.queryByText('Refunded')).not.toBeInTheDocument();
+  });
+
   it('renders donation with project title', () => {
     const donations = [
       {

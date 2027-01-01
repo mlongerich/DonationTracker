@@ -11,6 +11,8 @@
 # 2. Retries every StripePendingCharge outside that window, so a charge left
 #    for manual entry is picked up once the donor or child exists, or once the
 #    donation has been entered by hand.
+# 3. Checks every other charge refunded in the window, however old the charge,
+#    so a refund the webhook missed still reaches the donation.
 #
 # Already imported charges are skipped, so overlapping windows are safe.
 # An error on one charge is recorded and the run carries on.
@@ -18,14 +20,14 @@
 # @example Run a sync
 #   StripeDonationSyncService.new.sync
 #   # => { checked: 12, imported: 3, linked: 1, already_imported: 7,
-#   #      pending: 1, ignored: 0, errors: [] }
+#   #      pending: 1, ignored: 0, refunded: 0, errors: [] }
 #
 # @see StripeChargeImporter for the per-charge rules
 # @see Internal::StripeSyncController for the endpoint cron calls
 # @see Webhooks::StripeController for the main path
 class StripeDonationSyncService
   DEFAULT_LOOKBACK_DAYS = 7
-  COUNTED_STATUSES = %i[imported linked already_imported pending ignored].freeze
+  COUNTED_STATUSES = %i[imported linked already_imported pending ignored refunded].freeze
 
   def initialize(gateway: StripeGateway.new, lookback_days: DEFAULT_LOOKBACK_DAYS)
     @gateway = gateway
@@ -38,6 +40,7 @@ class StripeDonationSyncService
   def sync
     gateway.each_charge_since(since) { |charge| process(charge) }
     retry_pending_charges
+    process_refunded_charges
 
     { checked: seen.size, **counts, errors: errors }
   end
@@ -47,7 +50,18 @@ class StripeDonationSyncService
   attr_reader :gateway, :since, :counts, :errors, :seen
 
   def retry_pending_charges
-    StripePendingCharge.where.not(stripe_charge_id: seen.to_a).pluck(:stripe_charge_id).each do |charge_id|
+    process_by_id(StripePendingCharge.pluck(:stripe_charge_id))
+  end
+
+  def process_refunded_charges
+    process_by_id(gateway.refunded_charge_ids_since(since))
+  rescue Stripe::StripeError => error
+    errors << { charge_id: "refunds", message: error.message }
+    Rails.logger.error("Stripe sync couldn't list refunds: #{error.class}: #{error.message}")
+  end
+
+  def process_by_id(charge_ids)
+    (charge_ids - seen.to_a).each do |charge_id|
       process(gateway.charge(charge_id))
     rescue Stripe::StripeError => error
       record_error(charge_id, error)

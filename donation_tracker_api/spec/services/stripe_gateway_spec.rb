@@ -55,6 +55,16 @@ RSpec.describe StripeGateway do
     end
   end
 
+  describe "#refunded_charge_ids_since" do
+    it "names each refunded charge once" do
+      allow(Stripe::Refund).to receive(:list).and_return(
+        list_of({ id: "re_1", charge: "ch_1" }, { id: "re_2", charge: "ch_1" }, { id: "re_3", charge: nil })
+      )
+
+      expect(gateway.refunded_charge_ids_since(7.days.ago)).to eq(%w[ch_1])
+    end
+  end
+
   it "asks Stripe for each price only once" do
     allow(Stripe::Price).to receive(:retrieve).and_return(Stripe::Price.construct_from(id: "price_1", nickname: "Plan"))
     2.times { gateway.price("price_1") }

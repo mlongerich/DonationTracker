@@ -261,4 +261,36 @@ RSpec.describe DonationReportService do
       expect(project_row[:project_name]).to eq('Child Sponsorship') # Project title
     end
   end
+
+  describe 'refunded donations' do
+    let(:donor) { create(:donor, name: 'Refund Donor') }
+    let(:project) { create(:project, title: 'Refund Project') }
+    let(:range) { { start_date: Date.new(2025, 1, 1), end_date: Date.new(2025, 12, 31) } }
+    let(:report) { described_class.generate_json_report(**range) }
+
+    before do
+      create(:donation, donor: donor, project: project, amount: 10_000, date: Date.new(2025, 6, 15))
+      create(:donation, donor: donor, project: project, amount: 7_000, date: Date.new(2025, 6, 16), status: :refunded)
+    end
+
+    it 'are left out of the report total' do
+      expect(report[:meta][:total_amount]).to eq('$100.00')
+    end
+
+    it 'are left out of the donation list' do
+      expect(report[:donations].size).to eq(1)
+    end
+
+    it "are left out of the donor's totals" do
+      expect(report[:donor_summary].first.slice(:period_total, :all_time_total).values).to eq(%w[$100.00 $100.00])
+    end
+
+    it "are left out of the project's totals" do
+      expect(report[:project_summary].first.slice(:period_total, :all_time_total).values).to eq(%w[$100.00 $100.00])
+    end
+
+    it 'are left out of the CSV' do
+      expect(CSV.parse(described_class.generate_report(**range), headers: true).map { |row| row['Year Total'] }).to eq(%w[$100.00])
+    end
+  end
 end

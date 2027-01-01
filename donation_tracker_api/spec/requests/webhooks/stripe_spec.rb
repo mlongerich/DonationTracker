@@ -32,6 +32,10 @@ RSpec.describe "POST /api/webhooks/stripe", type: :request do
     expect { deliver(payload("charge.succeeded")) }.to have_enqueued_job(StripeChargeImportJob).with("ch_1")
   end
 
+  it "queues the charge's import from a signed charge.refunded event" do
+    expect { deliver(payload("charge.refunded")) }.to have_enqueued_job(StripeChargeImportJob).with("ch_1")
+  end
+
   it "waits a minute before importing, so Stripe can link the charge to its invoice" do
     freeze_time do
       expect { deliver(payload("charge.succeeded")) }

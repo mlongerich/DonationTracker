@@ -527,4 +527,88 @@ RSpec.describe StripeChargeImporter do
       expect(sponsored.reload.stripe_charge_id).to eq("ch_manual_sponsor")
     end
   end
+
+  describe "donation stored under the older balance transaction ID" do
+    let(:charge) { stripe_charge(id: "ch_old", created: created, balance_transaction: "txn_old") }
+    let!(:old) { create(:donation, :stripe, donor: donor, project: general, amount: 10_000, stripe_charge_id: "txn_old") }
+
+    it "is not added again" do
+      expect { import(charge) }.not_to change(Donation, :count)
+    end
+
+    it "is marked refunded when the charge is" do
+      import(charge.merge(refunded: true, amount_refunded: 10_000))
+
+      expect(old.reload.status).to eq("refunded")
+    end
+  end
+
+  describe "refund after the donation was added" do
+    let(:charge) { stripe_charge(id: "ch_back", created: created) }
+    let(:refunded) { charge.merge(refunded: true, amount_refunded: 10_000) }
+
+    before { import(charge) }
+
+    it "marks the donation refunded" do
+      import(refunded)
+
+      expect(Donation.find_by(stripe_charge_id: "ch_back").status).to eq("refunded")
+    end
+
+    it "reports the refund" do
+      expect(import(refunded).status).to eq(:refunded)
+    end
+
+    it "reports the second run as already imported" do
+      import(refunded)
+
+      expect(import(refunded).status).to eq(:already_imported)
+    end
+  end
+
+  describe "refund before the donation was added" do
+    it "adds only the amount kept after a partial refund" do
+      import(stripe_charge(id: "ch_part", created: created, amount_refunded: 4_000))
+
+      expect(Donation.last.amount).to eq(6_000)
+    end
+
+    it "removes the pending row of a charge that was fully refunded" do
+      baht = stripe_charge(id: "ch_baht", currency: "thb", created: created)
+      import(baht)
+
+      expect { import(baht.merge(refunded: true, amount_refunded: 10_000)) }.to change(StripePendingCharge, :count).by(-1)
+    end
+
+    it "does not create a donor for a refunded charge" do
+      charge = stripe_charge(id: "ch_new", email: "new@example.com", customer: nil, refunded: true, amount_refunded: 10_000)
+
+      expect { import(charge) }.not_to change(Donor, :count)
+    end
+  end
+
+  describe "refunded charge that looks entered by hand" do
+    let(:charge) { stripe_charge(id: "ch_typed", created: created, refunded: true, amount_refunded: 10_000) }
+    let!(:manual) { create(:donation, :stripe, donor: donor, project: general, amount: 10_000, date: Date.new(2026, 12, 4)) }
+
+    it "asks someone to check, because it may be for another payment of the same amount" do
+      import(charge)
+
+      expect(manual.reload.status).to eq("needs_attention")
+    end
+
+    it "names the refunded charge" do
+      import(charge)
+
+      expect(manual.reload.needs_attention_reason).to include("ch_typed")
+    end
+
+    it "does not ask again once someone has settled it" do
+      import(charge)
+      manual.reload.update!(status: :succeeded)
+      import(charge)
+
+      expect(manual.reload.status).to eq("succeeded")
+    end
+  end
 end
