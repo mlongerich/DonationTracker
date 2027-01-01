@@ -302,6 +302,27 @@ RSpec.describe StripeChargeImporter do
       expect { import(charge) }.to change(Donation, :count).by(1)
     end
 
+    context "when it was saved without a project, which the app shows as General Donation" do
+      before { manual.update!(project: nil) }
+
+      it "does not add a duplicate" do
+        expect { import(charge) }.not_to change(Donation, :count)
+      end
+
+      it "stores the charge ID on the hand-entered donation" do
+        import(charge)
+
+        expect(manual.reload.stripe_charge_id).to eq("ch_manual")
+      end
+
+      it "does not link a charge that belongs to another project" do
+        campaign = create(:project, title: "Campaign 42", project_type: :campaign)
+        import(charge.merge(metadata: { project_id: campaign.id.to_s }))
+
+        expect(manual.reload.stripe_charge_id).to be_nil
+      end
+    end
+
     it "matches a hand-entered sponsorship donation by child" do
       child = create(:child, name: "Buntita")
       sponsored = create(:donation, :stripe, donor: donor, child_id: child.id, amount: 10_000, date: Date.new(2026, 12, 4))

@@ -16,7 +16,8 @@ require "zlib"
 # - One-off charges, and invoice items outside a subscription, go to General Donation.
 # - A donation already entered by hand (same donor, amount, child or project,
 #   payment method Stripe, date within 2 days, no Stripe charge ID) gets the
-#   Stripe IDs copied onto it instead of a duplicate.
+#   Stripe IDs copied onto it instead of a duplicate. One saved without a
+#   project counts as General Donation.
 #
 # Anything the rules cannot settle becomes a StripePendingCharge with the reason.
 #
@@ -152,10 +153,16 @@ class StripeChargeImporter
     scope = if allocation.child
       scope.where(child_id: allocation.child.id)
     else
-      scope.where(project_id: allocation.project.id, sponsorship_id: nil)
+      scope.where(project_id: hand_entry_project_ids(allocation.project), sponsorship_id: nil)
     end
 
     scope.order(Arel.sql(Donation.sanitize_sql_array([ "ABS(date - ?::date)", charge_date ]))).first
+  end
+
+  # The app shows a donation without a project as General Donation, and most
+  # hand-entered general donations are saved that way, so both count as a match.
+  def hand_entry_project_ids(project)
+    project == general_donation_project ? [ project.id, nil ] : [ project.id ]
   end
 
   def mark_pending(reason)

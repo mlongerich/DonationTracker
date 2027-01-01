@@ -61,7 +61,7 @@ These are the same rules used when entering donations by hand.
 - Every donation the sync creates keeps its Stripe charge ID, customer ID, subscription ID and invoice ID.
 - A charge that already has a donation is skipped, so overlapping runs and webhook retries are safe.
 - Each charge is handled inside a Postgres advisory lock, so the webhook and the cron job cannot both add the same charge at the same moment.
-- Donations entered by hand since February 2026 have no Stripe IDs. Before creating a donation, the importer looks for one with the same donor, amount, child or project and payment method Stripe, dated within 2 days and with no charge ID. When it finds one, it copies the Stripe IDs onto it and adds nothing.
+- Donations entered by hand since February 2026 have no Stripe IDs. Before creating a donation, the importer looks for one with the same donor, amount, child or project and payment method Stripe, dated within 2 days and with no charge ID. When it finds one, it copies the Stripe IDs onto it and adds nothing. A donation saved without a project counts as General Donation, because that is how the app shows it.
 
 ---
 

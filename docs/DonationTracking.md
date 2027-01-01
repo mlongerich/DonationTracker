@@ -48,7 +48,7 @@
   - **Webhook (main path):** `POST /api/webhooks/stripe` checks the signature on `charge.succeeded` and queues an in-process import job for a minute later
   - **Daily Sync (backup):** Server cron calls `POST /internal/stripe/sync`, which adds anything missed from the last 7 days
   - **Same Rules as Manual Entry:** Successful charges only, existing donors and children only, single payments to General Donation, one donation per child per charge from the invoice lines
-  - **No Duplicates:** Skips charges already imported and links donations entered by hand (Stripe IDs copied on)
+  - **No Duplicates:** Skips charges already imported and links donations entered by hand (Stripe IDs copied on), including general donations saved without a project
   - **Manual Entry List:** Charges the sync cannot settle are stored as StripePendingCharge with a reason and retried every run
   - **Keys:** STRIPE_API_KEY (restricted, read only), STRIPE_WEBHOOK_SECRET, STRIPE_SYNC_TOKEN
   - See docs/stripe-sync.md for the design and deployment steps
