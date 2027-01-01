@@ -353,7 +353,7 @@ end
 **PERMANENT:** Stripe webhook is the main path, a daily scheduled sync is the backup. Both add Stripe charges as donations with no manual work
 
 - `StripeGateway` wraps the read only Stripe calls (API 2025-08-27.basil, invoice found through InvoicePayment) and returns plain hashes
-- `StripeChargeImporter` handles one charge: succeeded only, existing donors and children only, invoice lines split per child, single payments to General Donation, links hand entered donations (same donor, amount, child or project, date within 2 days) instead of duplicating, advisory lock per charge
+- `StripeChargeImporter` handles one charge: succeeded only, existing donors and children only, invoice lines split per child, single payments to General Donation, links hand entered donations (same donor, amount, child or project, date within 2 days, no project counts as General Donation) instead of duplicating, advisory lock per charge
 - `StripeChargeImportJob` (async adapter, 1 minute delay, reads the charge fresh from Stripe) is queued by the webhook
 - `StripeDonationSyncService` runs the last 7 days plus every `StripePendingCharge` (backup)
 - Undecidable charges become `StripePendingCharge` rows (`GET /api/admin/stripe_pending_charges`), retried every run
@@ -1035,6 +1035,6 @@ bash scripts/rollback.sh frontend          # Rollback frontend
 ---
 
 *This document is updated as practices evolve*
-*Last updated: 2026-12-31*
+*Last updated: 2027-01-01*
 *Current: 933 lines (34.5% reduction from 1,425 lines)*
 *Target: 900-1000 lines for optimal Claude Code performance (self-contained essentials with mature pattern library)*
