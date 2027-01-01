@@ -935,6 +935,7 @@ BACKUP_DIR=~/backups bash scripts/deploy.sh  # Deploy as a user who cannot write
 
 # Test the deploy and rollback scripts (uses a fake docker command)
 bash scripts/test-deploy-scripts.sh
+bash scripts/test-db-backup.sh             # Same for the daily database backup script
 
 # Health checks
 bash scripts/health-check.sh full          # Full system check
@@ -1029,6 +1030,7 @@ bash scripts/rollback.sh frontend          # Rollback frontend
 **Nginx Pattern:**
 - Specific backend routes (`/auth/google_oauth2`, `/api/`) proxy to `127.0.0.1:3001`
 - Frontend catch-all: `try_files $uri $uri/ /index.html` (React Router)
+- `index.html` is sent with `Cache-Control: no-cache` so browsers pick up a new build
 - **Critical:** Specific routes BEFORE catch-all
 - Upload limit: `client_max_body_size 50M` (CSV imports)
 

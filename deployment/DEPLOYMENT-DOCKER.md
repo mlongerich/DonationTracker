@@ -422,7 +422,24 @@ sudo tail -f /var/log/nginx/donation-tracker-error.log
 
 ### Database Backups
 
-**DigitalOcean Automated Backups (Primary):**
+**Daily Database Backup:**
+
+- `deployment/scripts/db-backup.sh`, installed as `/home/deploy/bin/db-backup.sh`, runs from the deploy user's crontab at 1.45 server time (UTC), before the Stripe sync
+- Saves to `~/backups/daily/daily_YYYYMMDD_HHMMSS.sql.gz` and keeps 30 days
+- Logs to `~/logs/db-backup.log`
+- After changing the script, copy it to `/home/deploy/bin/` again
+- The copies are on the same server as the database, so losing the server loses them too. The DigitalOcean backups cover that case
+
+```cron
+45 1 * * * /home/deploy/bin/db-backup.sh >> /home/deploy/logs/db-backup.log 2>&1
+```
+
+```bash
+# Restore. This replaces the current tables, so changes made after the backup are lost
+gunzip -c ~/backups/daily/daily_YYYYMMDD_HHMMSS.sql.gz | docker exec -i donation-tracker-postgres sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" "$POSTGRES_DB"'
+```
+
+**DigitalOcean Automated Backups (whole server):**
 
 - Backups handled by DO Droplet Backups
 - Weekly automated snapshots
